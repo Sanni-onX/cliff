@@ -1,0 +1,186 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #0a0c0f;
+  --surface-1: #101317;
+  --surface-2: #161a20;
+  --surface-3: #1d222a;
+  --border: #252b34;
+  --border-strong: #343c47;
+  --ink-1: #e8ecf1;
+  --ink-2: #a3adba;
+  --ink-3: #6b7585;
+  --accent: #4fd1c5;
+  --accent-dim: #4fd1c522;
+
+  --token: #7aa2f7;
+  --wallet: #c0caf5;
+  --pool: #9ece6a;
+  --entity: #e0af68;
+  --program: #8b93a5;
+  --cluster: #bb9af7;
+
+  --risk-low: #3fb950;
+  --risk-medium: #d29922;
+  --risk-high: #f0883e;
+  --risk-critical: #f85149;
+  --risk-unknown: #6b7585;
+
+  /* Smart-money wallets: gold, used nowhere else so they stand out on the canvas. */
+  --smart: #e3b341;
+
+  --flow-in: #3fb950;
+  --flow-out: #f85149;
+
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  background: var(--bg);
+  color: var(--ink-1);
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'cv11', 'ss01';
+}
+.mono,
+code {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+::selection {
+  background: var(--accent-dim);
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+@layer components {
+  .panel {
+    @apply bg-s1 border border-line;
+  }
+  .card {
+    @apply bg-s2 border border-line rounded-card;
+  }
+  .btn {
+    @apply inline-flex items-center gap-1.5 rounded-ctl border border-line bg-s2 px-2.5 h-7 text-sm text-ink1 transition-colors duration-150 hover:bg-s3 hover:border-line-strong disabled:opacity-50 disabled:pointer-events-none;
+  }
+  .btn-primary {
+    @apply btn bg-accent text-bg border-accent hover:bg-accent hover:brightness-110 font-medium;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center gap-1.5 rounded-ctl px-2 h-7 text-sm text-ink2 hover:text-ink1 hover:bg-s3 transition-colors duration-150;
+  }
+  .input {
+    @apply h-8 rounded-ctl border border-line bg-s1 px-2.5 text-sm text-ink1 placeholder:text-ink3 focus:border-accent outline-none;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full border px-2 h-5 text-xs whitespace-nowrap;
+  }
+  .label-meta {
+    @apply text-xs uppercase tracking-wide text-ink3 font-medium;
+  }
+  /* Floating panels over the canvas: translucent, soft-edged, so the graph stays the main surface. */
+  .float-panel {
+    @apply rounded-2xl;
+    background: rgb(16 19 23 / 0.9);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+    border: 1px solid rgb(52 60 71 / 0.55);
+    backdrop-filter: blur(12px);
+  }
+  /* A row of toolbar controls grouped into one rounded capsule. */
+  .float-pill {
+    @apply inline-flex items-center gap-0.5 rounded-full p-1 whitespace-nowrap shrink-0;
+    background: rgb(16 19 23 / 0.78);
+    border: 1px solid rgb(52 60 71 / 0.5);
+    backdrop-filter: blur(10px);
+  }
+  .float-pill .btn-ghost {
+    @apply rounded-full h-7;
+  }
+  /* Inside the canvas inspector, dossier sections read as one document divided by rules, not a stack of boxes. */
+  .inspector-flat .card {
+    @apply bg-transparent border-0 border-t border-line rounded-none px-4 py-4;
+  }
+  .table-dense th {
+    @apply text-left text-xs font-medium text-ink3 px-2 py-1.5 border-b border-line whitespace-nowrap;
+  }
+  .table-dense td {
+    @apply px-2 py-1.5 border-b border-line text-sm whitespace-nowrap;
+  }
+  .table-dense tr:hover td {
+    @apply bg-s3;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3) 50%, var(--surface-2) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+  border-radius: 6px;
+}
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@keyframes node-in {
+  from { opacity: 0; transform: scale(0.85); }
+  to { opacity: 1; transform: scale(1); }
+}
+.node-enter {
+  animation: node-in 300ms ease-out;
+}
+@keyframes dash {
+  to { stroke-dashoffset: -20; }
+}
+.edge-flow {
+  stroke-dasharray: 6 4;
+  animation: dash 1s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .node-enter, .edge-flow, .skeleton { animation: none; }
+  * { transition: none !important; }
+}
+
+/* React Flow theme overrides */
+.react-flow {
+  --xy-background-color: var(--bg);
+  --xy-minimap-background-color: var(--surface-1);
+  --xy-controls-button-background-color: var(--surface-2);
+  --xy-controls-button-background-color-hover: var(--surface-3);
+  --xy-controls-button-color: var(--ink-2);
+  --xy-controls-button-border-color: var(--border);
+  --xy-selection-background-color: var(--accent-dim);
+  --xy-selection-border: 1px dashed var(--accent);
+}
+.react-flow__attribution {
+  display: none;
+}
+.react-flow__node {
+  transition: opacity 150ms ease-out;
+}
+.react-flow__controls {
+  box-shadow: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.react-flow__minimap {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}

@@ -1,0 +1,27 @@
+{
+  "name": "cliff",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Cliff — Solana financial intelligence: understand the asset, investigate the people, trace the money.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev -w @cliff/api\" \"npm run dev -w @cliff/web\"",
+    "build": "npm run build -w @cliff/web && npm run build -w @cliff/api",
+    "start": "npm run start -w @cliff/api",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "prettier": "^3.3.3",
+    "typescript": "^5.6.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
