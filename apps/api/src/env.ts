@@ -21,6 +21,10 @@ const schema = z.object({
   JUPITER_RPS: z.coerce.number().optional().default(1),
   SMART_MONEY_CRAWL: bool,
   SMART_MONEY_CRAWL_MINUTES: z.coerce.number().optional().default(30),
+  RATE_LIMIT_READS_PER_MIN: z.coerce.number().optional().default(240),
+  RATE_LIMIT_WRITES_PER_MIN: z.coerce.number().optional().default(20),
+  TRUST_PROXY: bool,
+  CORS_EXTRA_ORIGINS: z.string().optional().default(''),
 });
 
 export const env = schema.parse(process.env);

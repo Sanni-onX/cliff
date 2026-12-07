@@ -1,5 +1,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
+import { bodyLimit } from 'hono/body-limit';
+import { secureHeaders } from 'hono/secure-headers';
 import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
 import { desc, eq } from 'drizzle-orm';
@@ -44,9 +46,14 @@ import { launchFeed } from './engines/feed';
 import { listTokenizedAssets } from './engines/tokenized';
 import { describeErr } from './engines/util';
 import { log } from './log';
+import { allowedOrigin, rateLimit } from './guard';
 
 export const app = new Hono();
-app.use('/api/*', cors({ origin: (o) => o ?? '*' }));
+app.use('*', secureHeaders({ crossOriginEmbedderPolicy: false, contentSecurityPolicy: undefined }));
+// Same-origin in production: other sites cannot spend this deployment's provider credits.
+app.use('/api/*', cors({ origin: (o) => allowedOrigin(o) }));
+app.use('/api/*', bodyLimit({ maxSize: 2 * 1024 * 1024, onError: (c) => c.json({ error: 'Request body too large (2 MB max)' }, 413) }));
+app.use('/api/*', rateLimit);
 
 app.onError((err, c) => {
   const msg = describeErr(err);

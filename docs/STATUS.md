@@ -1,6 +1,6 @@
 # Cliff: build status against the master spec
 
-Snapshot as of 2026-12-06. Legend:
+Snapshot as of 2026-12-07. Legend:
 
 - ✅ **Built and verified on live data**
 - 🟡 **Built, not yet verified live**, or only partly built
@@ -36,7 +36,7 @@ Snapshot as of 2026-12-06. Legend:
 | Omnibox: mint / wallet / signature / name search | 🟡 | Mint and name tested live; wallet and signature inputs not yet |
 | Dossier: header, GT score ring + breakdown, verdict strip, security, deployer card, distribution, smart money, chart with markers, execution, pools, trades | ✅ | Tested live on BONK and a new pump.fun token |
 | Asset-class detection (tokenized vs crypto), class-aware wording | 🟡 | Built; no tokenized-stock dossier opened yet |
-| Holders-over-time chart (`holders_chart`) | ❌ | API route exists; nothing in the UI uses it |
+| Holders-over-time chart (`holders_chart`) | 🟡 | The 7-day holder trend feeds the verdict; there is still no chart of it |
 | "Data by CoinGecko API" attribution | ✅ | |
 
 ## Phase 4 — Graph and canvas
@@ -69,7 +69,9 @@ Snapshot as of 2026-12-06. Legend:
 | Tokenized-asset risk model (issuer, price dispersion, liquidity) | 🟡 | Built; not verified live |
 | Findings rail with evidence highlighting | 🟡 | The rail renders live; clicking a finding to highlight hasn't been tested |
 | Jupiter buy/sell impact ladder, exit asymmetry, routes, max size at 1%/5% | ✅ | Live |
-| Missing risk factors: wash-trade patterns, metadata mutability, LP concentration, insider supply %, funding linked to known ruggers | ❌ | |
+| Insider supply % (deployer-linked, shared-funder and launch buyers; held now vs bought; change since last check) | ✅ | Live; snapshots stored per check |
+| Answer-first token verdict: ranked, evidence-linked points plus what was not covered | ✅ | Live on the token page and canvas inspector |
+| Missing risk factors: wash-trade patterns, metadata mutability, LP concentration, funding linked to known ruggers | ❌ | |
 | Dispersion across several tokenized versions of the same underlying | ❌ | Only on-chain vs aggregated price |
 
 ## Phase 7 — Smart money and labels
@@ -77,9 +79,10 @@ Snapshot as of 2026-12-06. Legend:
 | --- | --- | --- |
 | `wallet_performance` fed by `top_traders`, plus a background crawl of trending tokens | ✅ | The board fills live |
 | Smart Money Board | ✅ | |
-| "What are they buying now" panel | 🟡 | A "what smart money holds net-long" panel exists instead |
+| "What are they buying now" feed (≥2 smart wallets in 24 h, net flow) | ✅ | Polls up to 30 pools every 5 min; only 8 wallets qualify as smart money so far |
 | Labels: serial_deployer, rugger, smart_money, fresh_wallet, whale, hub, sniper, bundler | ✅ | |
-| Labels: insider, lp_provider, `LP_PROVIDED` edges | ❌ | No LP engine yet |
+| Label: insider | ✅ | From the insider engine |
+| Labels: lp_provider, `LP_PROVIDED` edges | ❌ | No LP engine yet |
 | CEX seed list | ❌ | Left empty on purpose: no verified CEX addresses were available |
 | Methodology page (rules and thresholds, served from the API) | ✅ | |
 
@@ -104,15 +107,15 @@ Snapshot as of 2026-12-06. Legend:
 | Performance pass | ❌ | JS bundle is 2.3 MB and needs code-splitting |
 | README | 🟡 | No screenshots, GIF or architecture diagram yet |
 | Demo video script and video | ❌ | |
-| Deployed public URL | ❌ | |
+| Deployed public URL | 🟡 | Dockerfile, rate limits, same-origin CORS and `docs/DEPLOY.md` are ready; not deployed yet |
 
 ## Quality bar
 | Item | Status | Notes |
 | --- | --- | --- |
 | TypeScript strict, both apps typecheck | ✅ | |
-| Engine unit tests | ✅ | 23 passing |
+| Engine unit tests | ✅ | 32 passing |
 | Tests use recorded real fixtures | ❌ | Fixtures are hand-built synthetic transactions |
 | Integration test for `/api/graph/expand` | ❌ | |
 | Structured logging (provider, endpoint, latency, cache) | ✅ | |
 | Optional Jupiter swap handoff | ❌ | Optional in the spec |
-| Git history | ❌ | Nothing committed yet |
+| Git history | ✅ | |
