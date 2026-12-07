@@ -1,5 +1,5 @@
-import { and, desc, eq, gt, gte, inArray } from 'drizzle-orm';
-import { THRESHOLDS, toNum, type SmartFlowResponse, type SmartFlowRow, type SmartTrade } from '@cliff/core';
+import { and, desc, eq, gt, gte, inArray, sql } from 'drizzle-orm';
+import { THRESHOLDS, toNum, type SmartBuy, type SmartFlowResponse, type SmartFlowRow, type SmartTrade } from '@cliff/core';
 import { db, schema } from '../db';
 import * as cg from '../providers/coingecko';
 import { configured } from '../env';
@@ -11,6 +11,7 @@ const F = THRESHOLDS.smartFlow;
 let lastPollAt: number | null = null;
 let poolsWatched = 0;
 let lastNotes: string[] = [];
+let lastHotAt: number | null = null;
 const poolOfMint = new Map<string, { pool: string; at: number }>();
 
 async function smartWallets(): Promise<Set<string>> {
@@ -108,22 +109,25 @@ async function watchedPools(smart: Set<string>): Promise<WatchedPool[]> {
   return pools;
 }
 
-/** One poll: read recent trades of watched pools and store those signed by smart-money wallets. */
-export async function pollSmartTrades(): Promise<{ pools: number; stored: number }> {
-  const smart = await smartWallets();
-  const notes: string[] = [];
-  if (!smart.size) {
-    lastNotes = ['No wallet meets the smart-money rule yet; the background crawl adds candidates every run.'];
-    lastPollAt = Date.now();
-    poolsWatched = 0;
-    return { pools: 0, stored: 0 };
-  }
-  const pools = await watchedPools(smart);
+/** Pools where smart money traded in the last two hours: polled every minute, since that is where the next buy is likeliest. */
+async function hotPools(): Promise<WatchedPool[]> {
+  const since = Math.floor(Date.now() / 1000) - 2 * 3600;
+  const rows = await db
+    .select({ pool: schema.smartTrades.pool, mint: schema.smartTrades.mint, symbol: schema.smartTrades.symbol, last: sql<number>`max(${schema.smartTrades.ts})` })
+    .from(schema.smartTrades)
+    .where(gte(schema.smartTrades.ts, since))
+    .groupBy(schema.smartTrades.pool)
+    .orderBy(desc(sql`max(${schema.smartTrades.ts})`))
+    .limit(F.hotPools);
+  return rows.map((r) => ({ pool: r.pool, mint: r.mint, symbol: r.symbol }));
+}
+
+async function storeFrom(pools: WatchedPool[], smart: Set<string>, ttl?: number) {
   let stored = 0;
   let failed = 0;
   for (const p of pools) {
     try {
-      const trades = smartTradesFrom(p, (await cg.poolTrades(p.pool)).value, smart);
+      const trades = smartTradesFrom(p, (await cg.poolTrades(p.pool, ttl)).value, smart);
       for (const t of trades) {
         const r = await db
           .insert(schema.smartTrades)
@@ -135,6 +139,31 @@ export async function pollSmartTrades(): Promise<{ pools: number; stored: number
       failed++;
     }
   }
+  return { stored, failed };
+}
+
+/** Quick poll of the hot pools only. */
+export async function pollHot(): Promise<{ pools: number; stored: number }> {
+  const smart = await smartWallets();
+  if (!smart.size) return { pools: 0, stored: 0 };
+  const pools = await hotPools();
+  const { stored } = await storeFrom(pools, smart, 45);
+  lastHotAt = Date.now();
+  return { pools: pools.length, stored };
+}
+
+/** One poll: read recent trades of watched pools and store those signed by smart-money wallets. */
+export async function pollSmartTrades(): Promise<{ pools: number; stored: number }> {
+  const smart = await smartWallets();
+  const notes: string[] = [];
+  if (!smart.size) {
+    lastNotes = ['No wallet meets the smart-money rule yet; the background crawl adds candidates every run.'];
+    lastPollAt = Date.now();
+    poolsWatched = 0;
+    return { pools: 0, stored: 0 };
+  }
+  const pools = await watchedPools(smart);
+  const { stored, failed } = await storeFrom(pools, smart);
   if (failed) notes.push(`${failed} of ${pools.length} pools could not be read in the last poll.`);
   lastNotes = notes;
   lastPollAt = Date.now();
@@ -156,19 +185,44 @@ export async function smartFlow(hours: number = F.windowHours): Promise<SmartFlo
   const rows = aggregateFlow(await tradesSince(Math.floor(Date.now() / 1000) - hours * 3600));
   const notes = [...lastNotes];
   if (!lastPollAt) notes.push('The first poll has not run yet; it starts shortly after the server starts.');
-  return { windowHours: hours, rows, smartWallets: (await smartWallets()).size, poolsWatched, lastPollAt, notes, asOf: Date.now() };
+  return { windowHours: hours, rows, smartWallets: (await smartWallets()).size, poolsWatched, lastPollAt: Math.max(lastPollAt ?? 0, lastHotAt ?? 0) || null, notes, asOf: Date.now() };
 }
 
 export async function smartFlowFor(mint: string, hours: number = F.windowHours): Promise<SmartFlowRow | null> {
   return aggregateFlow(await tradesSince(Math.floor(Date.now() / 1000) - hours * 3600, mint))[0] ?? null;
 }
 
+/** Individual smart-money buys, newest first, with the buyer's record. */
+export async function recentSmartBuys(limit = 20, hours = 6, minUsd: number = F.minBuyUsd): Promise<SmartBuy[]> {
+  const since = Math.floor(Date.now() / 1000) - hours * 3600;
+  const rows = await db
+    .select({ t: schema.smartTrades, p: schema.walletPerformance })
+    .from(schema.smartTrades)
+    .leftJoin(schema.walletPerformance, eq(schema.walletPerformance.address, schema.smartTrades.wallet))
+    .where(and(eq(schema.smartTrades.kind, 'buy'), gte(schema.smartTrades.ts, since), gte(schema.smartTrades.volumeUsd, minUsd)))
+    .orderBy(desc(schema.smartTrades.ts))
+    .limit(Math.min(100, limit));
+  return rows.map(({ t, p }) => ({
+    signature: t.signature,
+    wallet: t.wallet,
+    mint: t.mint,
+    symbol: t.symbol,
+    volumeUsd: t.volumeUsd,
+    timestamp: t.ts,
+    walletRealizedPnlUsd: p?.realizedPnlUsd ?? null,
+    walletWinRate: p?.winRate ?? null,
+    walletTokens: p?.tokensTraded ?? null,
+  }));
+}
+
 export function startSmartFlowPoller() {
   if (!configured.coingecko) return;
-  const run = () =>
+  const full = () =>
     inBackground(pollSmartTrades)
       .then((r) => log.info('smartflow.poll', r))
       .catch((e) => log.warn('smartflow.poll_failed', { error: (e as Error).message }));
-  setTimeout(run, 40_000).unref();
-  setInterval(run, F.pollMinutes * 60_000).unref();
+  const hot = () => void inBackground(pollHot).catch((e) => log.warn('smartflow.hot_failed', { error: (e as Error).message }));
+  setTimeout(full, 40_000).unref();
+  setInterval(full, F.pollMinutes * 60_000).unref();
+  setInterval(hot, F.hotSeconds * 1000).unref();
 }

@@ -36,7 +36,10 @@ import { cachedBundles, runBundleDetection } from './engines/bundles';
 import { computeRisk } from './engines/risk';
 import { getInsiders } from './engines/insiders';
 import { computeVerdict } from './engines/verdict';
-import { smartFlow, smartFlowFor } from './engines/smartFlow';
+import { detectWash } from './engines/wash';
+import { recentSmartBuys, smartFlow, smartFlowFor } from './engines/smartFlow';
+import { discoveryStats } from './engines/discovery';
+import { storedLaunches, traction } from './engines/launches';
 import { cachedExecution, executionLadder } from './engines/execution';
 import { walletProfile } from './engines/wallet';
 import { findSiblings, traceFunding } from './engines/funding';
@@ -179,6 +182,8 @@ async function gatherRisk(mint: string) {
     cachedExecution(mint),
     peek<cg.TraderRowCg[]>(`cg:top_traders:${mint}`).then((t) => (t ? getTraders(mint, dossier.symbol).catch(() => null) : null)),
   ]);
+  const p0 = dossier.pools[0];
+  const wash = p0 && dossier.assetClass === 'crypto' ? await cg.poolTrades(p0.address).then((r) => detectWash(p0.address, mint, r.value)).catch(() => null) : null;
   const insiders = dossier.assetClass === 'crypto' ? await getInsiders(mint, deployer, bundles ?? null, holders).catch((e) => (log.warn('insiders.failed', { mint, error: (e as Error).message }), null)) : null;
   let aggregated: number | null = null;
   if (dossier.assetClass === 'tokenized_asset' && dossier.coingeckoCoinId) {
@@ -188,10 +193,16 @@ async function gatherRisk(mint: string) {
       aggregated = null;
     }
   }
-  const inputs = { dossier, holders, deployer, bundles: bundles ?? null, execution: execution ?? null, traders, aggregatedPriceUsd: aggregated, insiders };
+  const inputs = { dossier, holders, deployer, bundles: bundles ?? null, execution: execution ?? null, traders, aggregatedPriceUsd: aggregated, insiders, wash };
   return { inputs, risk: computeRisk(inputs) };
 }
 app.get('/api/token/:mint/risk', async (c) => c.json((await gatherRisk(addr.parse(c.req.param('mint')))).risk));
+app.get('/api/token/:mint/wash', async (c) => {
+  const mint = addr.parse(c.req.param('mint'));
+  const p0 = (await buildDossier(mint)).pools[0];
+  if (!p0) return c.json({ error: 'No pool found for this token' }, 404);
+  return c.json(detectWash(p0.address, mint, (await cg.poolTrades(p0.address)).value));
+});
 app.get('/api/token/:mint/insiders', async (c) => {
   const mint = addr.parse(c.req.param('mint'));
   const [holders, deployer, bundles] = await Promise.all([getHolders(mint).catch(() => null), deployerForToken(mint).catch(() => null), cachedBundles(mint)]);
@@ -317,9 +328,11 @@ app.get('/api/jobs/:id/stream', async (c) => {
 // ── Boards / lists ───────────────────────────────────────────
 app.get('/api/smart-money/flow', async (c) => c.json(await smartFlow(z.coerce.number().min(1).max(168).default(24).parse(c.req.query('hours') ?? '24'))));
 app.get('/api/smart-money', async (c) =>
-  c.json(await board({ minTokens: Number(c.req.query('minTokens') ?? 2), smartOnly: c.req.query('smartOnly') === 'true', limit: Number(c.req.query('limit') ?? 200) })),
+  c.json({ ...(await board({ minTokens: Number(c.req.query('minTokens') ?? 2), smartOnly: c.req.query('smartOnly') === 'true', limit: Number(c.req.query('limit') ?? 200) })), discovery: await discoveryStats() }),
 );
-app.get('/api/feed/launches', async (c) => c.json({ ...(await launchFeed()), asOf: Date.now() }));
+app.get('/api/feed/launches', async (c) => c.json({ ...((await storedLaunches()) ?? { ...(await launchFeed()), seenLastHour: null, watching: false }), asOf: Date.now() }));
+app.get('/api/smart-money/buys', async (c) => c.json({ buys: await recentSmartBuys(Number(c.req.query('limit') ?? 20)), asOf: Date.now() }));
+app.get('/api/feed/traction', async (c) => c.json({ ...(await traction()), asOf: Date.now() }));
 app.get('/api/tokenized-assets', async (c) => c.json({ ...(await listTokenizedAssets()), asOf: Date.now() }));
 app.get('/api/methodology', (c) => c.json({ rules: METHODOLOGY, thresholds: THRESHOLDS }));
 app.get('/api/config', (c) => c.json({ explorerBaseUrl: env.EXPLORER_BASE_URL, publicAppUrl: env.PUBLIC_APP_URL }));

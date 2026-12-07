@@ -2,9 +2,6 @@ import { desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { THRESHOLDS, toNum, type TraderRow, type TradersResponse, type WalletPerformance } from '@cliff/core';
 import { db, schema } from '../db';
 import * as cg from '../providers/coingecko';
-import { configured, env } from '../env';
-import { log } from '../log';
-import { inBackground } from '../providers/http';
 
 const S = THRESHOLDS.smartMoney;
 
@@ -155,31 +152,4 @@ export async function board(opts: { minTokens?: number; smartOnly?: boolean; lim
     tokensObserved: Number(tokens[0]?.n ?? 0),
     asOf: Date.now(),
   };
-}
-
-/** Background crawl: top traders of trending Solana tokens feed wallet_performance. */
-export function startCrawler() {
-  const enabled = env.SMART_MONEY_CRAWL ?? true;
-  if (!enabled || !configured.coingecko) return;
-  const run = async () => {
-    try {
-      const t = (await cg.trendingPools()).value;
-      const inc = new Map((t.included ?? []).map((i) => [i.id, i.attributes]));
-      // 20 tokens per run: a wallet needs trades in several tokens before it can qualify as smart money.
-      const mints = [...new Set(t.data.map((p) => p.relationships?.base_token?.data?.id).filter((x): x is string => !!x))].slice(0, 20);
-      for (const id of mints) {
-        const mint = cg.gtAddr(id)!;
-        try {
-          await ingestTraders(mint, inc.get(id)?.symbol ?? null, (await cg.topTraders(mint)).value);
-        } catch (e) {
-          log.warn('crawl.token_failed', { mint, error: (e as Error).message });
-        }
-      }
-      log.info('crawl.done', { tokens: mints.length });
-    } catch (e) {
-      log.warn('crawl.failed', { error: (e as Error).message });
-    }
-  };
-  setTimeout(() => void inBackground(run), 15_000).unref();
-  setInterval(() => void inBackground(run), env.SMART_MONEY_CRAWL_MINUTES * 60_000).unref();
 }

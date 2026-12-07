@@ -97,7 +97,7 @@ export const PoolResource = z
         price_change_percentage: windowed,
         volume_usd: windowed,
         transactions: z
-          .record(z.object({ buys: z.number().nullable().optional(), sells: z.number().nullable().optional() }).passthrough())
+          .record(z.object({ buys: z.number().nullable().optional(), sells: z.number().nullable().optional(), buyers: z.number().nullable().optional(), sellers: z.number().nullable().optional() }).passthrough())
           .nullable()
           .optional(),
       })
@@ -242,8 +242,8 @@ export const TradeCg = z
   })
   .passthrough();
 export type TradeCg = z.infer<typeof TradeCg>;
-export const poolTrades = (poolAddr: string) =>
-  cached(`cg:trades:${poolAddr}`, 'coingecko', TTL.TRADES, () =>
+export const poolTrades = (poolAddr: string, ttl: number = TTL.TRADES) =>
+  cached(`cg:trades:${poolAddr}`, 'coingecko', ttl, () =>
     cg(`/onchain/networks/${NET}/pools/${poolAddr}/trades`, z.object({ data: z.array(TradeCg) })).then((r) => r.data),
   );
 
@@ -260,9 +260,23 @@ export const poolOhlcv = (poolAddr: string, tf: OhlcvTf, aggregate: number, limi
 // ── Feeds / search / simple price ─────────────────────────────
 export const newPools = () =>
   cached(`cg:new_pools`, 'coingecko', TTL.FEED, () => cg(`/onchain/networks/${NET}/new_pools`, PoolList, { include: 'base_token,dex' }));
-export const trendingPools = () =>
-  cached(`cg:trending_pools`, 'coingecko', 300, () =>
-    cg(`/onchain/networks/${NET}/trending_pools`, PoolList, { include: 'base_token,dex', duration: '24h' }),
+export const newPoolsPage = (page: number, ttl: number = TTL.FEED) =>
+  cached(`cg:new_pools:p${page}`, 'coingecko', ttl, () => cg(`/onchain/networks/${NET}/new_pools`, PoolList, { include: 'base_token,dex', page }));
+export type TrendingDuration = '5m' | '1h' | '6h' | '24h';
+export const trendingPools = (duration: TrendingDuration = '24h') =>
+  cached(duration === '24h' ? `cg:trending_pools` : `cg:trending_pools:${duration}`, 'coingecko', duration === '5m' ? 120 : 300, () =>
+    cg(`/onchain/networks/${NET}/trending_pools`, PoolList, { include: 'base_token,dex', duration }),
+  );
+/** Top pools on the network by 24 h volume. */
+export const topPools = (page = 1) =>
+  cached(`cg:top_pools:p${page}`, 'coingecko', 600, () =>
+    cg(`/onchain/networks/${NET}/pools`, PoolList, { include: 'base_token,dex', sort: 'h24_volume_usd_desc', page }),
+  );
+/** Current stats for up to 30 pools in one call. */
+export const poolsMulti = (addresses: string[], ttl = 60) =>
+  cached(`cg:pools_multi:${[...addresses].sort().join(',')}`, 'coingecko', ttl, () =>
+    cg(`/onchain/networks/${NET}/pools/multi/${addresses.slice(0, 30).join(',')}`, PoolList, { include: 'base_token' }),
+    { persist: false },
   );
 export const searchPools = (query: string) =>
   cached(`cg:search_pools:${query.toLowerCase()}`, 'coingecko', 300, () =>

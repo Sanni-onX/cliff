@@ -4,6 +4,8 @@ import { A } from './fixtures';
 import { classifyInsiders, groupTotals } from '../src/engines/insiders';
 import { computeVerdict } from '../src/engines/verdict';
 import { aggregateFlow, smartTradesFrom } from '../src/engines/smartFlow';
+import { detectWash, washSeverity } from '../src/engines/wash';
+import { classifyOutcome } from '../src/engines/deployer';
 import type { TradeCg } from '../src/providers/coingecko';
 
 const HUB = 'Hub1111111111111111111111111111111111111111';
@@ -95,6 +97,43 @@ describe('verdict', () => {
     const v = computeVerdict({ dossier, risk, insiders: null, deployer: null, bundles: null, holders: null, smart: null, holderTrend: { from: 1000, to: 700 }, now: 1e12 });
     expect(v.gaps).toContain('Launch-window buyers not scanned');
     expect(v.points.find((p) => p.ruleId === 'holders.trend')!.severity).toBe('high');
+  });
+});
+
+describe('wash trading', () => {
+  const tr = (wallet: string, kind: 'buy' | 'sell', usd: number, i: number): TradeCg =>
+    ({ attributes: { tx_hash: `w${i}`, tx_from_address: wallet, block_timestamp: new Date(1e12 + i * 60_000).toISOString(), kind, volume_in_usd: usd, to_token_address: kind === 'buy' ? A.mint1 : 'SOL', from_token_address: kind === 'buy' ? 'SOL' : A.mint1, from_token_amount: null, to_token_amount: null, price_from_in_usd: null, price_to_in_usd: null } }) as TradeCg;
+  it('counts flat round-trippers and ignores one-sided traders', () => {
+    const trades: TradeCg[] = [];
+    let i = 0;
+    // Two wash wallets: buy and sell $500 back and forth, 10 times each side.
+    for (const w of [A.buyer1, A.buyer2]) for (let k = 0; k < 10; k++) trades.push(tr(w, 'buy', 500, i++), tr(w, 'sell', 490, i++));
+    // Ten real buyers who keep their tokens.
+    for (let k = 0; k < 10; k++) trades.push(tr(`Real${k}111111111111111111111111111111111111`, 'buy', 400, i++));
+    const r = detectWash('P', A.mint1, trades);
+    expect(r.enoughData).toBe(true);
+    expect(r.wallets.map((w) => w.address).sort()).toEqual([A.buyer1, A.buyer2].sort());
+    expect(r.washSharePct!).toBeGreaterThan(70);
+    expect(washSeverity(r.washSharePct)).toBe('high');
+  });
+  it('does not judge a thin sample', () => {
+    expect(detectWash('P', A.mint1, [tr(A.buyer1, 'buy', 100, 0), tr(A.buyer1, 'sell', 100, 1)]).enoughData).toBe(false);
+  });
+});
+
+describe('rug rule from creator sells', () => {
+  const now = 1_800_000_000;
+  const dead = { createdAt: now - 30 * 86400, hasPriceData: true, volume24hUsd: 5, liquidityUsd: 20, lastTradeAt: now - 29 * 86400, graduated: false };
+  it('calls a dead launch rugged when the creator dumped its tokens', () => {
+    const r = classifyOutcome({ ...dead, creatorFlow: { received: 1000, sent: 900, firstSentAt: dead.createdAt + 1800 } }, now);
+    expect(r.outcome).toBe('rugged');
+    expect(r.reason).toMatch(/90%.*30 min after launch/);
+  });
+  it('keeps a dead launch dead when the creator held on', () => {
+    expect(classifyOutcome({ ...dead, creatorFlow: { received: 1000, sent: 100, firstSentAt: null } }, now).outcome).toBe('dead');
+  });
+  it('marks the fast-death fallback as approximate', () => {
+    expect(classifyOutcome({ ...dead, creatorFlow: null }, now).reason).toMatch(/Approximate/);
   });
 });
 

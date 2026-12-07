@@ -1,4 +1,3 @@
-import { toPng, toSvg } from 'html-to-image';
 import { getNodesBounds, getViewportForBounds, type Node } from '@xyflow/react';
 import type { BaseNode, Finding, GraphEdge } from '@cliff/core';
 
@@ -26,10 +25,10 @@ export async function exportImage(kind: 'png' | 'svg', nodes: Node[], title: str
     style: { width: `${w}px`, height: `${h}px`, transform: `translate(${vp.x}px, ${vp.y}px) scale(${vp.zoom})` },
   };
   if (kind === 'svg') {
-    download(`${slug(title)}.svg`, await toSvg(viewport, opts));
+    download(`${slug(title)}.svg`, await (await import('html-to-image')).toSvg(viewport, opts));
     return;
   }
-  const png = await toPng(viewport, opts);
+  const png = await (await import('html-to-image')).toPng(viewport, opts);
   const img = new Image();
   img.src = png;
   await img.decode();

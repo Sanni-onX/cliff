@@ -16,7 +16,9 @@ Base `https://pro-api.coingecko.com/api/v3`, header `x-cg-pro-api-key`. Onchain 
 | Holder distribution | token info `distribution_percentage` | keys `top_10`, `11_20`, `21_40`, `rest` |
 | Pool trades | `GET /onchain/networks/solana/pools/{pool}/trades` | |
 | Pool OHLCV | `GET /onchain/networks/solana/pools/{pool}/ohlcv/{day\|hour\|minute}?aggregate&limit≤1000&currency=usd` | |
-| New / trending pools | `GET /onchain/networks/solana/new_pools`, `/trending_pools` with `include=base_token,dex` | |
+| New / trending pools | `GET /onchain/networks/solana/new_pools?page=`, `/trending_pools?duration=5m\|1h\|6h\|24h` with `include=base_token,dex` | |
+| Top pools by volume | `GET /onchain/networks/solana/pools?sort=h24_volume_usd_desc&page=` | smart-money discovery |
+| Many pools at once | `GET /onchain/networks/solana/pools/multi/{addr,addr,…}` | ≤30 pools; `transactions.{m5,m15,m30,h1,h6,h24}` include `buyers`/`sellers` |
 | Pool search | `GET /onchain/search/pools?query&network=solana` | |
 | Token prices | `GET /onchain/simple/networks/solana/token_price/{addrs}` | ≤100 addresses; `include_24hr_vol`, `include_total_reserve_in_usd`, `include_market_cap` |
 | Categories | `GET /coins/categories/list`, `GET /coins/markets?vs_currency=usd&category=` | tokenized-asset categories are found at runtime with a regex |

@@ -9,7 +9,8 @@ import { OutcomeBar } from '../components/charts';
 import { Icon } from '../components/Icon';
 
 /** `auto` (the canvas inspector) runs the funding trace and launch scan by itself and drops their buttons. */
-export function WalletBody({ w, compact, auto }: { w: WalletProfile; compact?: boolean; auto?: boolean }) {
+/** `summary` keeps only what no canvas toggle shows: labels, basic stats and trading record. */
+export function WalletBody({ w, compact, auto, summary }: { w: WalletProfile; compact?: boolean; auto?: boolean; summary?: boolean }) {
   const launches = useQuery({ queryKey: ['launches', w.address], queryFn: () => api<DeployerSummary>(`/api/wallet/${w.address}/launches`), staleTime: 300_000 });
   const qc = useQueryClient();
   const scan = useJob<DeployerSummary>();
@@ -21,8 +22,8 @@ export function WalletBody({ w, compact, auto }: { w: WalletProfile; compact?: b
     if (r) void qc.invalidateQueries({ queryKey: ['wallet', w.address] });
   };
   const isWallet = w.accountType === 'wallet';
-  useAutoRun(!!auto && isWallet && !!w.funder && !trace.running && !trace.result && !trace.error, runTrace);
-  useAutoRun(!!auto && isWallet && !launches.isLoading && !l?.scanned && !scan.running && !scan.result && !scan.error, runScan, 1200);
+  useAutoRun(!summary && !!auto && isWallet && !!w.funder && !trace.running && !trace.result && !trace.error, runTrace);
+  useAutoRun(!summary && !!auto && isWallet && !launches.isLoading && !l?.scanned && !scan.running && !scan.result && !scan.error, runScan, 1200);
   return (
     <div className="space-y-3">
       <Section title="Behavior" help="label.seed">
@@ -37,7 +38,7 @@ export function WalletBody({ w, compact, auto }: { w: WalletProfile; compact?: b
           <Stat label="Holdings" value={w.holdings.length} />
         </div>
       </Section>
-      <Section title="Funding" help="funding.first">
+      {summary ? null : <Section title="Funding" help="funding.first">
         {w.funder ? (
           <div className="text-sm space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
@@ -69,10 +70,10 @@ export function WalletBody({ w, compact, auto }: { w: WalletProfile; compact?: b
             <Icon name="route" size={14} /> Trace funding back 3 hops
           </button>
         ) : null}
-      </Section>
+      </Section>}
       {w.performance ? (
         <Section title="Trading performance" help="label.smart_money">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className={`grid ${compact ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'} gap-3`}>
             <Stat label="Realized PnL" value={fmtUsd(w.performance.realizedPnlUsd)} />
             <Stat label="Win rate" value={fmtPct(w.performance.winRate * 100, 0)} />
             <Stat label="Tokens traded" value={w.performance.tokensTraded} sub="sample size" />
@@ -80,6 +81,8 @@ export function WalletBody({ w, compact, auto }: { w: WalletProfile; compact?: b
           </div>
         </Section>
       ) : null}
+      {summary ? null : (
+      <>
       <Section title="Tokens launched" help="launch.detect">
         {l?.scanned ? (
           <>
@@ -135,6 +138,8 @@ export function WalletBody({ w, compact, auto }: { w: WalletProfile; compact?: b
           )}
         </Section>
       ) : null}
+      </>
+      )}
       <Notes notes={w.notes} />
     </div>
   );

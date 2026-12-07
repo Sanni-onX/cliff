@@ -62,6 +62,13 @@ code {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+/* Text fields show focus on their own border (or their wrapper's), not a second ring inside it. */
+input[type='text']:focus-visible,
+input[type='search']:focus-visible,
+input:not([type]):focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
 ::selection {
   background: var(--accent-dim);
 }

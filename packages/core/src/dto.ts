@@ -287,6 +287,31 @@ export interface LaunchFeedRow {
   chips: { mintAuthority: string | null; freezeAuthority: string | null; top10Pct: number | null; launches: number | null };
 }
 
+export interface SmartBuy {
+  signature: string;
+  wallet: string;
+  mint: string;
+  symbol: string | null;
+  volumeUsd: number | null;
+  timestamp: number;
+  walletRealizedPnlUsd: number | null;
+  walletWinRate: number | null;
+  walletTokens: number | null;
+}
+
+export interface TractionRow extends LaunchFeedRow {
+  volH1Usd: number | null;
+  volM5Usd: number | null;
+  buysH1: number | null;
+  sellsH1: number | null;
+  buyersH1: number | null;
+  sellersH1: number | null;
+  priceChangeH1Pct: number | null;
+  /** Distinct smart-money wallets that bought within the traction window. */
+  smartBuyers: number;
+  statsAt: number | null;
+}
+
 export interface TokenizedAssetRow {
   coinId: string;
   name: string;
@@ -427,4 +452,29 @@ export interface SmartFlowResponse extends Degradable {
   smartWallets: number;
   poolsWatched: number;
   lastPollAt: number | null;
+}
+
+// ── Wash trading ─────────────────────────────────────────────
+export interface WashWallet {
+  address: string;
+  buys: number;
+  sells: number;
+  buyUsd: number;
+  sellUsd: number;
+  signatures: string[];
+}
+export interface WashReport {
+  mint: string;
+  pool: string;
+  tradesSampled: number;
+  uniqueWallets: number;
+  sampleVolumeUsd: number;
+  /** Minutes between the oldest and newest trade in the sample. */
+  windowMinutes: number;
+  washVolumeUsd: number;
+  washSharePct: number | null;
+  top3SharePct: number | null;
+  /** Wallets that bought and sold about the same dollar amount, largest first. */
+  wallets: WashWallet[];
+  enoughData: boolean;
 }

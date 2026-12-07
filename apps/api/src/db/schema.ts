@@ -26,6 +26,19 @@ export const wallets = sqliteTable('wallets', {
   updatedAt: integer('updated_at'),
 });
 
+/** Every change in a deployer's balance of a token it launched, one row per transaction. */
+export const creatorMoves = sqliteTable(
+  'creator_moves',
+  {
+    creator: text('creator').notNull(),
+    mint: text('mint').notNull(),
+    sig: text('sig').notNull(),
+    delta: real('delta').notNull(),
+    ts: integer('ts'),
+  },
+  (t) => ({ pk: primaryKey({ columns: [t.creator, t.mint, t.sig] }) }),
+);
+
 export const launches = sqliteTable(
   'launches',
   {
@@ -168,3 +181,47 @@ export const smartTrades = sqliteTable(
   },
   (t) => ({ pk: primaryKey({ columns: [t.signature, t.wallet] }) }),
 );
+
+/** Tokens queued for the smart-money crawl, and when their top traders were last read. */
+export const crawlTokens = sqliteTable('crawl_tokens', {
+  mint: text('mint').primaryKey(),
+  symbol: text('symbol'),
+  source: text('source').notNull(),
+  priority: integer('priority').notNull(),
+  queuedAt: integer('queued_at').notNull(),
+  crawledAt: integer('crawled_at'),
+});
+
+/** Candidate wallets whose current holdings were added to the crawl queue. */
+export const walletExpansions = sqliteTable('wallet_expansions', {
+  address: text('address').primaryKey(),
+  expandedAt: integer('expanded_at').notNull(),
+  mintsQueued: integer('mints_queued').notNull(),
+});
+
+/** Every new pool seen by the launch watcher, with its latest stats. */
+export const launchPools = sqliteTable('launch_pools', {
+  pool: text('pool').primaryKey(),
+  mint: text('mint').notNull(),
+  symbol: text('symbol'),
+  name: text('name'),
+  imageUrl: text('image_url'),
+  dex: text('dex'),
+  createdAt: integer('created_at'),
+  firstSeen: integer('first_seen').notNull(),
+  reserveUsd: real('reserve_usd'),
+  fdvUsd: real('fdv_usd'),
+  volM5: real('vol_m5'),
+  volH1: real('vol_h1'),
+  buysH1: integer('buys_h1'),
+  sellsH1: integer('sells_h1'),
+  buyersH1: integer('buyers_h1'),
+  sellersH1: integer('sellers_h1'),
+  priceChangeH1: real('price_change_h1'),
+  mintAuthority: text('mint_authority'),
+  freezeAuthority: text('freeze_authority'),
+  top10Pct: real('top10_pct'),
+  deployer: text('deployer'),
+  checkedAt: integer('checked_at'),
+  updatedAt: integer('updated_at'),
+});

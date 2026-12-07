@@ -27,10 +27,23 @@ Set these in the platform's environment or secrets settings. Never commit them, 
 | `DATABASE_URL` | Set to `file:/data/cliff.db` by the image; override it for Turso |
 | `TRUST_PROXY` | Set to `true` by the image, so rate limits apply per visitor, not per proxy |
 | `RATE_LIMIT_READS_PER_MIN` / `RATE_LIMIT_WRITES_PER_MIN` | Defaults: 240 and 20 per address per minute |
-| `SMART_MONEY_CRAWL`, `SMART_MONEY_CRAWL_MINUTES` | The crawl spends CoinGecko credits around the clock. Lower the frequency if credits are tight. |
+| `SMART_MONEY_CRAWL`, `SMART_MONEY_CRAWL_MINUTES`, `SMART_MONEY_CRAWL_TOKENS` | Smart-money discovery. Defaults: a run every 10 min that reads the top traders of 25 tokens |
+| `LAUNCH_WATCH_SECONDS` | Reads CoinGecko new pools every 15 s by default, for the home page feeds. Set `0` to turn it off. |
 | `COINGECKO_RPS`, `HELIUS_RPS`, `ALCHEMY_RPS`, `JUPITER_RPS` | Match these to your plans |
 
 The platform sets `PORT`, and the server reads it.
+
+## Background CoinGecko usage
+
+Everything below runs whether or not anyone visits. These are rough call counts per day at the defaults; each CoinGecko call costs one credit.
+
+| Job | Default | Calls per day |
+| --- | --- | --- |
+| Launch watcher: new pools, young-pool stats, token checks | every 15 s | about 12,000 |
+| Smart-money discovery: 6 pool lists and 25 top-trader reads per run | every 10 min | about 4,500 |
+| Smart-trade poll: 30 pools every 5 min, plus up to 8 active pools every minute | | about 20,000 at most |
+
+That comes to roughly 35,000 a day, or about 1M a month. Lower `LAUNCH_WATCH_SECONDS`, raise `SMART_MONEY_CRAWL_MINUTES`, or turn jobs off to fit a smaller plan. Visitor requests come on top of this, and most of them are served from the cache.
 
 ## What protects the keys on a public URL
 

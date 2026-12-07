@@ -6,7 +6,8 @@ import { app } from './app';
 import { migrate } from './db';
 import { configured, env } from './env';
 import { log } from './log';
-import { startCrawler } from './engines/smartMoney';
+import { startDiscovery } from './engines/discovery';
+import { startLaunchWatcher } from './engines/launches';
 import { startSmartFlowPoller } from './engines/smartFlow';
 
 await migrate();
@@ -22,5 +23,6 @@ if (existsSync(webDist)) {
 serve({ fetch: app.fetch, port: env.PORT }, (info) => {
   log.info('api.listening', { port: info.port, providers: configured });
 });
-startCrawler();
+startDiscovery();
+startLaunchWatcher();
 startSmartFlowPoller();

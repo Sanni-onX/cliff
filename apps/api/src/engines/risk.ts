@@ -15,8 +15,10 @@ import {
   type Severity,
   type TokenDossier,
   type TradersResponse,
+  type WashReport,
 } from '@cliff/core';
 import { dispersionSeverity } from './tokenized';
+import { washSeverity } from './wash';
 
 export interface RiskInputs {
   dossier: TokenDossier;
@@ -27,6 +29,7 @@ export interface RiskInputs {
   traders: TradersResponse | null;
   aggregatedPriceUsd: number | null;
   insiders?: InsidersResponse | null;
+  wash?: WashReport | null;
 }
 
 type Analyzed = Partial<Record<RiskCategory, { analyzed: boolean; reason?: string }>>;
@@ -223,6 +226,27 @@ export function computeRisk(i: RiskInputs): RiskReport {
     const nf = i.traders.smartMoneyNetFlowUsd;
     const sm = i.traders.traders.filter((t) => t.isSmartMoney);
     add({ category: 'activity', severity: nf < 0 ? 'medium' : 'info', title: `${sm.length} smart-money wallet${sm.length === 1 ? '' : 's'} traded this token; net flow ${fmtUsd(nf)}`, detail: nf < 0 ? 'Tracked profitable wallets are net sellers.' : 'Tracked profitable wallets are net buyers.', source: 'coingecko', ruleId: 'label.smart_money', evidenceNodeIds: [tok, ...sm.map((t) => nodeId('wallet', t.address))], accounts: sm.map((t) => t.address) });
+  }
+
+  const w = i.wash;
+  if (w?.enoughData) {
+    const sev = washSeverity(w.washSharePct);
+    const span = w.windowMinutes >= 120 ? `${Math.round(w.windowMinutes / 60)} h` : `${w.windowMinutes} min`;
+    if (sev)
+      add({
+        category: 'activity',
+        severity: sev,
+        title: `${fmtPct(w.washSharePct, 0)} of recent volume came from wallets that bought and sold the same amount`,
+        detail: `In the last ${w.tradesSampled} trades on the main pool (${span}, ${fmtUsd(w.sampleVolumeUsd)}), ${w.wallets.length === 10 ? '10+' : w.wallets.length} wallet${w.wallets.length === 1 ? '' : 's'} traded both sides and ended roughly flat: ${fmtUsd(w.washVolumeUsd)} of volume that did not change who holds the token. Reported volume overstates real demand.`,
+        source: 'coingecko',
+        ruleId: 'risk.wash',
+        evidenceNodeIds: [tok, nodeId('pool', w.pool), ...w.wallets.map((x) => nodeId('wallet', x.address))],
+        accounts: w.wallets.map((x) => x.address),
+        signatures: w.wallets.flatMap((x) => x.signatures.slice(0, 2)).slice(0, 12),
+        dataPoints: { trades_sampled: w.tradesSampled, unique_wallets: w.uniqueWallets, wash_share_pct: Number((w.washSharePct ?? 0).toFixed(1)), top3_share_pct: Number((w.top3SharePct ?? 0).toFixed(1)) },
+      });
+    else if ((w.top3SharePct ?? 0) >= 60)
+      add({ category: 'activity', severity: 'low', title: `3 wallets made ${fmtPct(w.top3SharePct, 0)} of recent volume`, detail: `Across the last ${w.tradesSampled} trades on the main pool, volume is concentrated in a handful of traders.`, source: 'coingecko', ruleId: 'risk.wash', evidenceNodeIds: [tok, nodeId('pool', w.pool)] });
   }
 
   // ── Execution ──

@@ -12,7 +12,7 @@ import { cached, peek, put, TTL } from '../cache';
 import * as cg from '../providers/coingecko';
 import { historyFull } from '../providers/helius';
 import type { JobCtx } from '../jobs';
-import { feePayerOf, mintInitializations, sigOf } from './solanaTx';
+import { feePayerOf, mintInitializations, sigOf, tokenDeltas } from './solanaTx';
 import { describeErr, median } from './util';
 import { configured } from '../env';
 
@@ -69,8 +69,18 @@ export async function identifyCreator(mint: string): Promise<CreatorInfo> {
 }
 
 // ── Outcome classification (pure) ─────────────────────────────
+export interface CreatorFlow {
+  /** Tokens that entered the creator's wallet (launch allocation, own buys). */
+  received: number;
+  /** Tokens that left it (sells, transfers to other wallets). */
+  sent: number;
+  firstSentAt: number | null;
+}
+
 export interface OutcomeInput {
   createdAt: number | null; // unix s
+  /** Creator's own movements in this token; null when its history was not read that far. */
+  creatorFlow?: CreatorFlow | null;
   hasPriceData: boolean;
   volume24hUsd: number | null;
   liquidityUsd: number | null;
@@ -90,11 +100,20 @@ export function classifyOutcome(i: OutcomeInput, nowS = Date.now() / 1000): { ou
   if (dead) {
     if (i.createdAt && nowS - i.createdAt < L.minAgeHours * 3600)
       return { outcome: 'unknown', reason: `Too new to judge: launched ${Math.max(1, Math.round((nowS - i.createdAt) / 60))}m ago (needs ${L.minAgeHours}h)` };
+    const f = i.creatorFlow;
+    if (f && f.received > 0) {
+      const soldPct = Math.min(100, (f.sent / f.received) * 100);
+      const after = i.createdAt && f.firstSentAt ? ` starting ${fmtSpan(f.firstSentAt - i.createdAt)} after launch` : '';
+      if (soldPct >= L.creatorSoldPct) return { outcome: 'rugged', reason: `Creator sold or moved out ${Math.round(soldPct)}% of the tokens it held${after}, and the token is now dead` };
+      return { outcome: 'dead', reason: `Dead, but the creator moved out only ${Math.round(soldPct)}% of the tokens it held` };
+    }
+    // The creator held none of its own token, so it could not dump it from this wallet:
+    // fall back to fast death, which is an approximation and says so.
     const windowS = L.ruggedWithinHours * 3600;
     if (i.createdAt && nowS - i.createdAt < windowS)
-      return { outcome: 'rugged', reason: `Dead within ${L.ruggedWithinHours}h of launch (vol $${Math.round(i.volume24hUsd ?? 0)}, liq $${Math.round(i.liquidityUsd ?? 0)})` };
+      return { outcome: 'rugged', reason: `Dead within ${L.ruggedWithinHours}h of launch (vol $${Math.round(i.volume24hUsd ?? 0)}, liq $${Math.round(i.liquidityUsd ?? 0)}). Approximate: the creator wallet held none of the token` };
     if (i.createdAt && i.lastTradeAt && i.lastTradeAt - i.createdAt < windowS)
-      return { outcome: 'rugged', reason: `Last trade ${Math.round((i.lastTradeAt - i.createdAt) / 3600)}h after launch, now dead` };
+      return { outcome: 'rugged', reason: `Last trade ${Math.round((i.lastTradeAt - i.createdAt) / 3600)}h after launch, now dead. Approximate: the creator wallet held none of the token` };
     return {
       outcome: 'dead',
       reason:
@@ -107,13 +126,19 @@ export function classifyOutcome(i: OutcomeInput, nowS = Date.now() / 1000): { ou
   return { outcome: 'alive', reason: 'Trading with volume or liquidity above dead thresholds' };
 }
 
+const fmtSpan = (s: number) => (s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : s < 172800 ? `${Math.round(s / 3600)} h` : `${Math.round(s / 86400)} d`);
+
 // ── History scan ──────────────────────────────────────────────
+// v2 also records the creator's own token movements. Old history pages are cached
+// permanently, so re-running v2 over a deployer scanned by v1 costs no provider calls.
+const SCAN_KIND = 'launches:v2';
 export async function scanLaunches(creator: string, ctx?: JobCtx): Promise<{ txs: number; pages: number; complete: boolean; truncated: boolean }> {
-  const state = (await db.select().from(schema.scanState).where(and(eq(schema.scanState.address, creator), eq(schema.scanState.kind, 'launches'))).limit(1))[0];
+  const state = (await db.select().from(schema.scanState).where(and(eq(schema.scanState.address, creator), eq(schema.scanState.kind, SCAN_KIND))).limit(1))[0];
   let token: string | null = state?.paginationToken ?? null;
   let pages = state?.pages ?? 0;
   let txs = state?.txs ?? 0;
-  let found = (await db.select().from(schema.launches).where(eq(schema.launches.creator, creator))).length;
+  const launched = new Set((await db.select({ m: schema.launches.mint }).from(schema.launches).where(eq(schema.launches.creator, creator))).map((r) => r.m));
+  let found = launched.size;
   let complete = false;
   let runPages = 0;
   for (;;) {
@@ -124,13 +149,20 @@ export async function scanLaunches(creator: string, ctx?: JobCtx): Promise<{ txs
     pages++;
     txs += page.data.length;
     for (const tx of page.data) {
-      if (feePayerOf(tx) !== creator) continue;
-      for (const m of mintInitializations(tx)) {
-        await db
-          .insert(schema.launches)
-          .values({ creator, mint: m.mint, createdSig: sigOf(tx), createdSlot: tx.slot, createdAt: tx.blockTime ?? null, platform: m.platform })
-          .onConflictDoNothing();
-        found++;
+      if (feePayerOf(tx) === creator) {
+        for (const m of mintInitializations(tx)) {
+          await db
+            .insert(schema.launches)
+            .values({ creator, mint: m.mint, createdSig: sigOf(tx), createdSlot: tx.slot, createdAt: tx.blockTime ?? null, platform: m.platform })
+            .onConflictDoNothing();
+          if (!launched.has(m.mint)) found++;
+          launched.add(m.mint);
+        }
+      }
+      // Creator's balance changes in its own launches: receipts at creation, buys, sells, transfers out.
+      for (const d of tokenDeltas(tx)) {
+        if (d.owner !== creator || !launched.has(d.mint)) continue;
+        await db.insert(schema.creatorMoves).values({ creator, mint: d.mint, sig: sigOf(tx), delta: d.delta, ts: tx.blockTime ?? null }).onConflictDoNothing();
       }
     }
     if (!page.paginationToken) {
@@ -144,7 +176,7 @@ export async function scanLaunches(creator: string, ctx?: JobCtx): Promise<{ txs
     if (runPages >= T.deployer.maxScanPages) break;
   }
   const now = Date.now();
-  const values = { address: creator, kind: 'launches', paginationToken: token, pages: complete ? pages - 1 : pages, txs, complete: complete ? 1 : 0, updatedAt: now };
+  const values = { address: creator, kind: SCAN_KIND, paginationToken: token, pages: complete ? pages - 1 : pages, txs, complete: complete ? 1 : 0, updatedAt: now };
   await db.insert(schema.scanState).values(values).onConflictDoUpdate({ target: [schema.scanState.address, schema.scanState.kind], set: values });
   return { txs, pages, complete, truncated: !complete };
 }
@@ -173,6 +205,17 @@ export async function refreshOutcomes(creator: string, ctx?: JobCtx): Promise<st
       graduated.set(r.mint, null);
     }
   }
+  const moves = await db.select().from(schema.creatorMoves).where(eq(schema.creatorMoves.creator, creator));
+  const flows = new Map<string, CreatorFlow>();
+  for (const m of moves) {
+    const f = flows.get(m.mint) ?? { received: 0, sent: 0, firstSentAt: null };
+    if (m.delta > 0) f.received += m.delta;
+    else {
+      f.sent += -m.delta;
+      if (m.ts && (f.firstSentAt === null || m.ts < f.firstSentAt)) f.firstSentAt = m.ts;
+    }
+    flows.set(m.mint, f);
+  }
   const now = Date.now();
   for (const r of rows) {
     if (!prices) break;
@@ -185,6 +228,7 @@ export async function refreshOutcomes(creator: string, ctx?: JobCtx): Promise<st
       liquidityUsd: toNum(prices.total_reserve_in_usd?.[r.mint]),
       lastTradeAt,
       graduated: graduated.get(r.mint) ?? null,
+      creatorFlow: flows.get(r.mint) ?? null,
     });
     await db
       .update(schema.launches)
@@ -255,7 +299,7 @@ export async function summarize(creatorInfo: CreatorInfo, notes: string[] = []):
       labels: [], funder: null, degraded: true, notes: [...creatorInfo.notes, ...notes, 'Creator could not be identified'], asOf: Date.now(),
     };
   }
-  const st = (await db.select().from(schema.scanState).where(and(eq(schema.scanState.address, creator), eq(schema.scanState.kind, 'launches'))).limit(1))[0];
+  const st = (await db.select().from(schema.scanState).where(and(eq(schema.scanState.address, creator), eq(schema.scanState.kind, SCAN_KIND))).limit(1))[0];
   const launches = await launchesFor(creator);
   const outcomes = { ...empty };
   for (const l of launches) outcomes[l.outcome]++;

@@ -27,7 +27,7 @@ Snapshot as of 2026-12-07. Legend:
 | Launch detection (`initializeMint`/`initializeMint2`, pump.fun, LaunchLab, Meteora DBC) | ✅ | Works with Token-2022 and the new v1 transactions |
 | Outcome classification (rugged / dead / alive / graduated / unknown) | ✅ | Fixed so new tokens and stranded bonding curves are classified correctly |
 | Tested on 3–4 serial deployers, checked against an explorer by hand | 🟡 | Only one deployer tested so far; no manual explorer check yet |
-| Rug rule "creator sold > X% of supply"; peak price from OHLCV | ❌ | "Rugged" currently means dead fast, which is a stand-in for the spec's rule |
+| Rug rule: dead and the creator sold ≥ 50% of what it held | ✅ | Read from the creator's own history. Live: one deployer went from 0 rugged / 208 dead to 42 rugged / 166 dead. Falls back to fast death, marked approximate, when the creator never held the token |
 | Deployer summary: funding wallets reused across launches | ❌ | Count, outcomes, median lifespan and 30-day cadence are built |
 
 ## Phase 3 — Resolver and token dossier
@@ -71,7 +71,8 @@ Snapshot as of 2026-12-07. Legend:
 | Jupiter buy/sell impact ladder, exit asymmetry, routes, max size at 1%/5% | ✅ | Live |
 | Insider supply % (deployer-linked, shared-funder and launch buyers; held now vs bought; change since last check) | ✅ | Live; snapshots stored per check |
 | Answer-first token verdict: ranked, evidence-linked points plus what was not covered | ✅ | Live on the token page and canvas inspector |
-| Missing risk factors: wash-trade patterns, metadata mutability, LP concentration, funding linked to known ruggers | ❌ | |
+| Wash trading (flat round-trip volume share of the main pool's last 300 trades) | ✅ | Live: one fresh launch showed 85% |
+| Missing risk factors: metadata mutability, LP concentration, funding linked to known ruggers | ❌ | |
 | Dispersion across several tokenized versions of the same underlying | ❌ | Only on-chain vs aggregated price |
 
 ## Phase 7 — Smart money and labels
@@ -79,7 +80,9 @@ Snapshot as of 2026-12-07. Legend:
 | --- | --- | --- |
 | `wallet_performance` fed by `top_traders`, plus a background crawl of trending tokens | ✅ | The board fills live |
 | Smart Money Board | ✅ | |
-| "What are they buying now" feed (≥2 smart wallets in 24 h, net flow) | ✅ | Polls up to 30 pools every 5 min; only 8 wallets qualify as smart money so far |
+| "What are they buying now" feed (≥2 smart wallets in 24 h, net flow) | ✅ | 30 pools every 5 min; pools with smart trades in the last 2 h every minute |
+| Smart-money discovery without users | ✅ | Trending pools over 4 windows, top pools by volume, and the holdings of promising wallets; 17 → 33 smart wallets in the first 20 min |
+| Home: "Gaining traction", live smart buys, every new pool stored | ✅ | Launch watcher reads new pools every 15 s, so launches are no longer missed between visits |
 | Labels: serial_deployer, rugger, smart_money, fresh_wallet, whale, hub, sniper, bundler | ✅ | |
 | Label: insider | ✅ | From the insider engine |
 | Labels: lp_provider, `LP_PROVIDED` edges | ❌ | No LP engine yet |
@@ -104,7 +107,7 @@ Snapshot as of 2026-12-07. Legend:
 | Loading / empty / error / degraded states | ✅ | Several fixed this session to say "no data" instead of 0% or an error |
 | Tablet inspector as a sheet; "desktop only" message for the workspace on mobile | ❌ | |
 | Accessibility pass (WCAG AA, keyboard navigation audit) | ❌ | |
-| Performance pass | ❌ | JS bundle is 2.3 MB and needs code-splitting |
+| Performance pass | 🟡 | Code-split: the home page loads about 117 KB gzipped (it was about 700 KB). No Lighthouse run yet |
 | README | 🟡 | No screenshots, GIF or architecture diagram yet |
 | Demo video script and video | ❌ | |
 | Deployed public URL | 🟡 | Dockerfile, rate limits, same-origin CORS and `docs/DEPLOY.md` are ready; not deployed yet |
@@ -113,7 +116,7 @@ Snapshot as of 2026-12-07. Legend:
 | Item | Status | Notes |
 | --- | --- | --- |
 | TypeScript strict, both apps typecheck | ✅ | |
-| Engine unit tests | ✅ | 32 passing |
+| Engine unit tests | ✅ | 37 passing |
 | Tests use recorded real fixtures | ❌ | Fixtures are hand-built synthetic transactions |
 | Integration test for `/api/graph/expand` | ❌ | |
 | Structured logging (provider, endpoint, latency, cache) | ✅ | |

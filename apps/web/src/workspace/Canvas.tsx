@@ -206,7 +206,7 @@ export function Canvas({
       deleteKeyCode={null}
       nodesConnectable={false}
       fitView
-      fitViewOptions={{ padding: { top: 72, left: 48, right: (insets?.right ?? 12) + 40, bottom: (insets?.bottom ?? 12) + 60 }, maxZoom: 1.1 }}
+      fitViewOptions={{ padding: { top: '72px', left: '48px', right: `${(insets?.right ?? 12) + 40}px`, bottom: `${(insets?.bottom ?? 12) + 60}px` }, maxZoom: 1.1 }}
       minZoom={0.1}
       maxZoom={2}
       onlyRenderVisibleElements={rfNodes.length > 120}

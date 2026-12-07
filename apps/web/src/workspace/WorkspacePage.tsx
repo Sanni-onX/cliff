@@ -81,7 +81,8 @@ function Workspace() {
   // lone node at the origin under the toolbar, so fit again once layout has settled.
   // Whole-graph fits leave room for the floating toolbar, inspector, timeline and the node toolbar
   // under the selection, so nothing lands underneath a panel. Kept in a ref so callbacks stay stable.
-  const fitPad = useRef({ top: 72, left: 48, right: 400, bottom: 140 });
+  // React Flow reads bare numbers in a padding object as fractions of the viewport, so these must carry 'px'.
+  const fitPad = useRef<{ top: `${number}px`; left: `${number}px`; right: `${number}px`; bottom: `${number}px` }>({ top: '72px', left: '48px', right: '400px', bottom: '140px' });
   const fitAll = useCallback((duration = 300) => void rf.fitView({ padding: fitPad.current, maxZoom: 1.1, duration }), [rf]);
   const fitSoon = useCallback(() => {
     for (const ms of [80, 400]) setTimeout(() => fitAll(), ms);
@@ -326,7 +327,7 @@ function Workspace() {
     else hideTimer.current = setTimeout(() => setBarOpen(false), 220);
     return () => clearTimeout(hideTimer.current);
   }, [wantBar]);
-  fitPad.current = { top: 72, left: showFindings ? 360 : 48, right: rightInset + 40, bottom: bottomInset + 60 };
+  fitPad.current = { top: '72px', left: `${showFindings ? 360 : 48}px`, right: `${rightInset + 40}px`, bottom: `${bottomInset + 60}px` };
 
   return (
     <div className="flex-1 min-h-0 relative overflow-hidden">

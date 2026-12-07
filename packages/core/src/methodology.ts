@@ -10,6 +10,8 @@ export const THRESHOLDS = {
     minAgeHours: 6,
     deadVolume24hUsd: 100,
     deadLiquidityUsd: 1000,
+    /** Rugged: dead, and the creator sold or sent away at least this share of the tokens it held. */
+    creatorSoldPct: 50,
   },
   deployer: {
     serialDeployerMinLaunches: 5,
@@ -71,11 +73,44 @@ export const THRESHOLDS = {
     refreshSeconds: 300,
   },
   smartFlow: {
+    /** Smaller buys are left out of the live list: bots split orders into dust. */
+    minBuyUsd: 100,
+    /** Pools where smart money traded in the last 2 h are re-read this often. */
+    hotSeconds: 60,
+    hotPools: 8,
     windowHours: 24,
     /** Tokens bought by at least this many smart-money wallets in the window are flagged as convergence. */
     convergenceWallets: 2,
     pollMinutes: 5,
     maxPoolsPerPoll: 30,
+  },
+  traction: {
+    windowHours: 6,
+    minBuyersH1: 25,
+    minVolH1Usd: 5_000,
+    minReserveUsd: 5_000,
+    /** Young pools whose stats are re-read per refresh (30 per call). */
+    refreshPools: 60,
+  },
+  discovery: {
+    /** A token's top traders are re-read after this long. */
+    recrawlHours: 12,
+    /** Wallets followed into their current holdings per run. */
+    candidatesPerRun: 8,
+    candidateMinPnlUsd: 2_000,
+    candidateMinWinRate: 0.5,
+    reexpandHours: 24,
+    maxMintsPerCandidate: 10,
+  },
+  wash: {
+    /** A wallet is flat when the gap between its buys and sells is at most this share of the larger side. */
+    flatTolerance: 0.1,
+    minLegUsd: 50,
+    minTrades: 30,
+    minSampleUsd: 1_000,
+    lowPct: 10,
+    mediumPct: 25,
+    highPct: 50,
   },
   holderTrend: {
     /** A fall in holder count of at least this % over 7 days is reported. */
@@ -122,9 +157,9 @@ export const METHODOLOGY: MethodologyRule[] = [
     id: 'launch.outcome',
     title: 'Launch outcome',
     appliesTo: 'Each launched token',
-    rule: `Dead: 24h volume < $${T.launchOutcome.deadVolume24hUsd} and either liquidity < $${T.launchOutcome.deadLiquidityUsd} or the token never graduated (reserve stranded in a bonding curve is not tradeable liquidity). Graduated: CoinGecko launchpad_details.completed is true (migrated off the bonding curve). Rugged: dead AND it was launched within the last ${T.launchOutcome.ruggedWithinHours}h, or dead AND its last trade happened within ${T.launchOutcome.ruggedWithinHours}h of launch. Alive: otherwise. Unknown: CoinGecko has no price, volume or reserve data for the token, has no 24h volume figure yet, or the launch is under ${T.launchOutcome.minAgeHours}h old and looks dead (too new to judge).`,
-    sources: ['CoinGecko simple token price (volume, reserve, last trade)', 'CoinGecko token data (launchpad_details)'],
-    limitations: 'Without historical liquidity per launch we approximate "rug" by fast death rather than measuring a >90% liquidity drop.',
+    rule: `Dead: 24h volume < $${T.launchOutcome.deadVolume24hUsd} and either liquidity < $${T.launchOutcome.deadLiquidityUsd} or the token never graduated (reserve stranded in a bonding curve is not tradeable liquidity). Graduated: CoinGecko launchpad_details.completed is true (migrated off the bonding curve). Rugged: dead AND the creator wallet sold or moved out at least ${T.launchOutcome.creatorSoldPct}% of the tokens it held (its launch allocation plus its own buys, read from the creator's transaction history). When the creator wallet never held the token, rugged falls back to dead within ${T.launchOutcome.ruggedWithinHours}h of launch, marked approximate. Alive: otherwise. Unknown: CoinGecko has no price, volume or reserve data for the token, has no 24h volume figure yet, or the launch is under ${T.launchOutcome.minAgeHours}h old and looks dead (too new to judge).`,
+    sources: ['CoinGecko simple token price (volume, reserve, last trade)', 'CoinGecko token data (launchpad_details)', 'Helius creator transaction history'],
+    limitations: 'Only the creator wallet itself is read: a creator that passes tokens to a second wallet and sells there shows as moving them out (counted), but one that buys through other wallets from the start is not seen here; the insider view covers those. Moves are read only as far as the history scan reached.',
   },
   {
     id: 'label.serial_deployer',
@@ -205,6 +240,22 @@ export const METHODOLOGY: MethodologyRule[] = [
     sources: ['CoinGecko token pools'],
   },
   {
+    id: 'feed.traction',
+    title: 'Gaining traction',
+    appliesTo: 'Home page',
+    rule: `Every pool CoinGecko lists as new is stored as it appears. A pool is listed as gaining traction when it was created in the last ${T.traction.windowHours} h and, in the last hour, had at least ${T.traction.minBuyersH1} distinct buyers and $${T.traction.minVolH1Usd.toLocaleString()} of volume, with at least $${T.traction.minReserveUsd.toLocaleString()} in the pool. Ranked by distinct buyers in the last hour.`,
+    sources: ['CoinGecko new pools', 'CoinGecko pools/multi'],
+    limitations: 'Traction is not safety: the chips beside each pool show authorities, concentration and the deployer record, and buyers can be bots. Stats for young pools are re-read in rotation, so a pool can take a minute or two to appear.',
+  },
+  {
+    id: 'risk.wash',
+    title: 'Wash trading',
+    appliesTo: 'Activity',
+    rule: `From the main pool's most recent trades (up to 300, last 24 h): a wallet that both bought and sold, with each side at least $${T.wash.minLegUsd} and the two sides within ${T.wash.flatTolerance * 100}% of each other, added volume without changing its position. Their combined volume as a share of the sample is the wash estimate: ${T.wash.highPct}% or more is HIGH, ${T.wash.mediumPct}% MEDIUM, ${T.wash.lowPct}% LOW. Needs at least ${T.wash.minTrades} trades and $${T.wash.minSampleUsd.toLocaleString()} in the sample.`,
+    sources: ['CoinGecko pool trades'],
+    limitations: `Trades signed by a router or aggregator show the router as the trader, and market makers and arbitrage bots also trade both sides. The share is an upper bound on deliberate wash trading over a short window, not proof of it.`,
+  },
+  {
     id: 'risk.execution',
     title: 'Execution risk',
     appliesTo: 'Execution',
@@ -215,9 +266,9 @@ export const METHODOLOGY: MethodologyRule[] = [
     id: 'label.smart_money',
     title: 'Smart money',
     appliesTo: 'Wallet label',
-    rule: `Across every token Cliff has analyzed (plus a background crawl of trending Solana pools), a wallet with ≥ ${T.smartMoney.minTokensTraded} tokens traded, win rate ≥ ${T.smartMoney.minWinRate * 100}% (tokens with positive realized PnL) and realized PnL ≥ $${T.smartMoney.minRealizedPnlUsd.toLocaleString()}.`,
-    sources: ['CoinGecko top_traders'],
-    limitations: 'Sample is limited to tokens Cliff has seen; PnL is CoinGecko\'s per-token figure.',
+    rule: `Across every token Cliff has read top traders for, a wallet with ≥ ${T.smartMoney.minTokensTraded} tokens traded, win rate ≥ ${Math.round(T.smartMoney.minWinRate * 100)}% (tokens with positive realized PnL) and realized PnL ≥ $${T.smartMoney.minRealizedPnlUsd.toLocaleString()}.`,
+    sources: ['CoinGecko top_traders', 'CoinGecko trending and top pools', 'Solana RPC token balances'],
+    limitations: `Tokens are found without user input: trending pools over 5 min, 1 h, 6 h and 24 h, the top pools by volume, and the current holdings of wallets already up $${T.discovery.candidateMinPnlUsd.toLocaleString()}+ but seen on too few tokens to qualify. Each token's top traders are re-read every ${T.discovery.recrawlHours} h. A wallet is judged only on tokens where it ranked among the top 50 traders, and PnL is CoinGecko's per-token figure.`,
   },
   {
     id: 'label.fresh_wallet',

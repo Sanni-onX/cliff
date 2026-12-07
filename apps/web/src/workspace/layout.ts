@@ -1,4 +1,3 @@
-import ELK from 'elkjs/lib/elk.bundled.js';
 import type { NodeKind } from '@cliff/core';
 import type { LayoutMode, Pos } from './store';
 
@@ -19,7 +18,9 @@ export function nodeSize(kind: NodeKind): { w: number; h: number } {
   }
 }
 
-const elk = new ELK();
+// ELK is ~1.4 MB; load it the first time a layout runs, not with the page.
+let elkP: Promise<{ layout: (g: any) => Promise<any> }> | null = null;
+const getElk = () => (elkP ??= import('elkjs/lib/elk.bundled.js').then((m) => new m.default()));
 
 export async function computeLayout(
   nodes: { id: string; kind: NodeKind }[],
@@ -74,7 +75,7 @@ export async function computeLayout(
       children: nodes.map((n) => ({ id: n.id, width: nodeSize(n.kind).w, height: nodeSize(n.kind).h })),
       edges: es.map((e, i) => ({ id: `e${i}`, sources: [e.from], targets: [e.to] })),
     };
-    const res = await elk.layout(graph);
+    const res = await (await getElk()).layout(graph);
     for (const c of res.children ?? []) out[c.id] = { x: c.x ?? 0, y: c.y ?? 0 };
   }
   // Pinned nodes stay put.

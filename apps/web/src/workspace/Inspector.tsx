@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fmtPct, fmtUsd, type BaseNode, type GraphEdge, type VerdictPoint } from '@cliff/core';
 import { useDossier, useRisk, useTx, useWallet } from '../lib/queries';
-import { BundlesSection, DeployerSection, DistributionSection, DossierHeader, ExecutionSection, SecuritySection, SmartMoneySection, VerdictStrip } from '../components/Dossier';
+import { DossierHeader, ExecutionSection, SecuritySection, VerdictStrip } from '../components/Dossier';
 import { WalletBody } from '../pages/WalletPage';
 import { TxBody } from '../pages/TxPage';
 import { Address, EvidenceList, ErrorState, LabelChip, Skeleton } from '../components/ui';
@@ -9,13 +10,41 @@ import { EDGE_COLOR } from './edges';
 import { InsidersSection, VerdictCard } from '../components/Intelligence';
 import { useWorkspace } from './store';
 
-/** Shown under the summary: the add/remove toggles moved to the canvas, so say where they went. */
-const CANVAS_HINT = <p className="px-4 pb-3 text-[11px] text-ink3">Add or remove related nodes with the toggles under the node on the canvas.</p>;
+/** Shown under the summary: related data lives on the canvas, so say where it went. */
+const CANVAS_HINT = <p className="px-4 pb-3 text-[11px] text-ink3">Deployer, holders, traders, pools and bundles open as nodes: hover the node and use its toggles.</p>;
+
+type TokenTab = 'verdict' | 'risk' | 'holders' | 'trade';
+const TOKEN_TABS: { id: TokenTab; label: string }[] = [
+  { id: 'verdict', label: 'Verdict' },
+  { id: 'risk', label: 'Risk' },
+  { id: 'holders', label: 'Who holds' },
+  { id: 'trade', label: 'Trade' },
+];
+
+/** Text tabs: one short panel at a time instead of one long scroll. */
+function TabBar<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string }[]; value: T; onChange: (t: T) => void }) {
+  return (
+    <div role="tablist" className="sticky top-0 z-10 flex gap-4 px-4 border-b border-line bg-s1">
+      {tabs.map((t) => (
+        <button
+          key={t.id}
+          role="tab"
+          aria-selected={value === t.id}
+          onClick={() => onChange(t.id)}
+          className={`py-2 text-xs -mb-px border-b-2 transition-colors ${value === t.id ? 'border-accent text-ink1' : 'border-transparent text-ink3 hover:text-ink2'}`}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function TokenInspector({ node }: { node: BaseNode }) {
   const mint = node.address!;
   const d = useDossier(mint);
   const r = useRisk(mint);
+  const [tab, setTab] = useState<TokenTab>('verdict');
   const setHighlight = useWorkspace((s) => s.setHighlight);
   const present = useWorkspace((s) => s.nodes);
   // Highlight the evidence that is on the canvas; the rest is listed in the point's evidence.
@@ -23,6 +52,8 @@ function TokenInspector({ node }: { node: BaseNode }) {
   if (d.isLoading) return <Skeleton className="h-64 m-3" />;
   if (d.isError || !d.data) return <div className="p-3"><ErrorState error={d.error} onRetry={() => d.refetch()} /></div>;
   const dd = d.data;
+  const crypto = dd.assetClass === 'crypto';
+  const tabs = crypto ? TOKEN_TABS : TOKEN_TABS.filter((t) => t.id !== 'holders');
   return (
     <div className="inspector-flat">
       <div className="p-3 pb-2">
@@ -32,15 +63,16 @@ function TokenInspector({ node }: { node: BaseNode }) {
         <Link to={`/token/${mint}`} className="text-accent hover:underline">Open {String(dd.symbol ?? 'token')} dossier page →</Link>
       </div>
       {CANVAS_HINT}
-      <VerdictCard mint={mint} onShow={showOnCanvas} className="px-4 pb-4" />
-      <VerdictStrip risk={r.data} compact />
-      <SecuritySection d={dd} />
-      {dd.assetClass === 'crypto' ? <DeployerSection mint={mint} auto /> : null}
-      {dd.assetClass === 'crypto' ? <BundlesSection mint={mint} auto /> : null}
-      {dd.assetClass === 'crypto' ? <InsidersSection mint={mint} /> : null}
-      <SmartMoneySection mint={mint} />
-      <DistributionSection d={dd} auto />
-      <ExecutionSection d={dd} />
+      <TabBar tabs={tabs} value={tab} onChange={setTab} />
+      {tab === 'verdict' ? <VerdictCard mint={mint} onShow={showOnCanvas} className="px-4 py-4" /> : null}
+      {tab === 'risk' ? (
+        <>
+          <VerdictStrip risk={r.data} compact />
+          <SecuritySection d={dd} />
+        </>
+      ) : null}
+      {tab === 'holders' && crypto ? <InsidersSection mint={mint} /> : null}
+      {tab === 'trade' ? <ExecutionSection d={dd} /> : null}
     </div>
   );
 }
@@ -62,9 +94,10 @@ function WalletInspector({ node }: { node: BaseNode }) {
           </div>
         ) : null}
         {node.meta.pct !== undefined ? <div className="text-xs text-ink2 mt-2">Holds <span className="mono">{fmtPct(node.meta.pct as number, 2)}</span> of supply ({fmtUsd(node.meta.valueUsd as number | null)})</div> : null}
+        <Link to={`/wallet/${node.address}`} className="inline-block mt-2 text-xs text-accent hover:underline">Open wallet page →</Link>
       </div>
-      {CANVAS_HINT}
-      {node.kind === 'wallet' ? q.isLoading ? <Skeleton className="h-48 m-3" /> : q.isError ? <div className="p-3"><ErrorState error={q.error} onRetry={() => q.refetch()} /></div> : q.data ? <WalletBody w={q.data} compact auto /> : null : null}
+      <p className="px-4 pb-3 text-[11px] text-ink3">Funding trail, siblings, launches, holdings and counterparties open as nodes from the toggles under this node.</p>
+      {node.kind === 'wallet' ? q.isLoading ? <Skeleton className="h-32 m-3" /> : q.isError ? <div className="p-3"><ErrorState error={q.error} onRetry={() => q.refetch()} /></div> : q.data ? <WalletBody w={q.data} compact summary /> : null : null}
     </div>
   );
 }
