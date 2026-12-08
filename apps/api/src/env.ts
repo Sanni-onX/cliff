@@ -5,6 +5,26 @@ const bool = z
   .optional()
   .transform((v) => v === undefined || v === '' ? undefined : ['1', 'true', 'yes'].includes(v.toLowerCase()));
 
+/**
+ * A public origin. Accepts what people paste from a hosting dashboard
+ * ("app.up.railway.app", "https://app.up.railway.app/") and stores the bare
+ * origin. A value that still is not a URL stops startup with a clear message,
+ * rather than failing later inside every POST request.
+ */
+const origin = (name: string) =>
+  z
+    .string()
+    .transform((v, ctx) => {
+      let s = v.trim().replace(/\/+$/, '');
+      if (!/^https?:\/\//i.test(s)) s = (/^(localhost|127\.0\.0\.1)(:|$)/.test(s) ? 'http://' : 'https://') + s;
+      try {
+        return new URL(s).origin;
+      } catch {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${name} must be a URL such as https://cliff.up.railway.app (got "${v}")` });
+        return z.NEVER;
+      }
+    });
+
 const schema = z.object({
   COINGECKO_API_KEY: z.string().optional().default(''),
   HELIUS_API_KEY: z.string().optional().default(''),
@@ -12,7 +32,7 @@ const schema = z.object({
   JUPITER_API_KEY: z.string().optional().default(''),
   DATABASE_URL: z.string().optional().default('file:./data/cliff.db'),
   DATABASE_AUTH_TOKEN: z.string().optional().default(''),
-  PUBLIC_APP_URL: z.string().optional().default('http://localhost:5173'),
+  PUBLIC_APP_URL: origin('PUBLIC_APP_URL').optional().default('http://localhost:5173'),
   EXPLORER_BASE_URL: z.string().optional().default('https://solscan.io'),
   PORT: z.coerce.number().optional().default(8787),
   COINGECKO_RPS: z.coerce.number().optional().default(8),

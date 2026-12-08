@@ -49,7 +49,8 @@ setInterval(() => {
 /** Origins allowed to call the API from a browser: the app itself, plus the Vite dev server locally. */
 export function allowedOrigin(origin: string | undefined): string | null {
   if (!origin) return null;
-  const allowed = new Set([new URL(env.PUBLIC_APP_URL).origin, ...env.CORS_EXTRA_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean)]);
+  // PUBLIC_APP_URL is already a bare origin (normalized in env.ts).
+  const allowed = new Set([env.PUBLIC_APP_URL, ...env.CORS_EXTRA_ORIGINS.split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean)]);
   if (process.env.NODE_ENV !== 'production') allowed.add('http://localhost:5173');
   return allowed.has(origin) ? origin : null;
 }
