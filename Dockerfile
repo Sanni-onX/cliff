@@ -16,9 +16,10 @@ ENV NODE_ENV=production \
     TRUST_PROXY=true
 WORKDIR /app
 COPY --from=build /app /app
-RUN mkdir -p /data && chown -R node:node /data
-USER node
-VOLUME ["/data"]
+# No VOLUME instruction: Railway rejects it and mounts its own volume at /data.
+# Hosted volumes are mounted owned by root, so the process runs as root to be
+# able to write the database there. With plain Docker, pass -v cliff-data:/data.
+RUN mkdir -p /data
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
   CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/api/methodology').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"

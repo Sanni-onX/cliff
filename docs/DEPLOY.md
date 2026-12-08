@@ -68,7 +68,7 @@ The health check calls `/api/methodology`, which costs no credits. `/api/health`
 
 1. Create a new project from the GitHub repository. Railway detects the `Dockerfile`.
 2. Add a volume mounted at `/data`.
-3. Add the variables above. Generate a domain, then set `PUBLIC_APP_URL` to it.
+3. Add the variables above, plus `PORT=8787` so the app and the generated domain agree on the port. Generate a domain (Settings → Networking, target port 8787), then set `PUBLIC_APP_URL` to it.
 4. Deploy, then open `https://<domain>/api/health`.
 
 ## Render
