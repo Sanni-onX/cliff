@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { createChart, ColorType, type IChartApi, type SeriesMarker, type Time, type UTCTimestamp } from 'lightweight-charts';
 import { fmtUsd, type ImpactRung } from '@cliff/core';
-import type { Candle } from '../lib/queries';
+import type { Candle, HolderPoint } from '../lib/queries';
 
 const css = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
@@ -56,6 +56,34 @@ export function PriceChart({ candles, markers = [], height = 260 }: { candles: C
     chart.timeScale().fitContent();
     return () => chart.remove();
   }, [candles, markers, height]);
+  return <div ref={ref} style={{ height }} className="w-full" />;
+}
+
+/** Holder count over time, one point per CoinGecko sample. */
+export function HoldersLine({ points, height = 140 }: { points: HolderPoint[]; height?: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!ref.current) return;
+    const chart = createChart(ref.current, {
+      height,
+      layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: css('--ink-3'), fontFamily: 'JetBrains Mono', fontSize: 11 },
+      grid: { vertLines: { visible: false }, horzLines: { color: css('--border') + '55' } },
+      rightPriceScale: { borderColor: css('--border') },
+      timeScale: { borderColor: css('--border') },
+      handleScroll: false,
+      handleScale: false,
+      autoSize: true,
+    });
+    const s = chart.addLineSeries({ color: css('--accent'), lineWidth: 2, priceFormat: { type: 'volume' }, lastValueVisible: true, priceLineVisible: false });
+    const seen = new Set<number>();
+    const data = points
+      .map(([iso, n]) => ({ time: Math.floor(Date.parse(iso) / 1000) as UTCTimestamp, value: n }))
+      .filter((p) => Number.isFinite(p.time) && !seen.has(p.time) && seen.add(p.time))
+      .sort((a, b) => a.time - b.time);
+    s.setData(data);
+    chart.timeScale().fitContent();
+    return () => chart.remove();
+  }, [points, height]);
   return <div ref={ref} style={{ height }} className="w-full" />;
 }
 

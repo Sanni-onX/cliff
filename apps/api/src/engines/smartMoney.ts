@@ -1,6 +1,7 @@
 import { desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { THRESHOLDS, toNum, type TraderRow, type TradersResponse, type WalletPerformance } from '@cliff/core';
 import { db, schema } from '../db';
+import { relayersAmong } from './relayer';
 import * as cg from '../providers/coingecko';
 
 const S = THRESHOLDS.smartMoney;
@@ -29,8 +30,11 @@ async function recompute(addresses: string[]) {
   const by = new Map<string, typeof obs>();
   for (const o of obs) by.set(o.address, [...(by.get(o.address) ?? []), o]);
   const now = Date.now();
+  const relayers = await relayersAmong([...by.keys()]);
   for (const [address, list] of by) {
     const p = computePerformance(address, list);
+    // A relayer's trades belong to many different people.
+    if (relayers.has(address)) p.isSmartMoney = false;
     const v = {
       address,
       tokensTraded: p.tokensTraded,

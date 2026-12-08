@@ -12,6 +12,7 @@ const B = THRESHOLDS.bundles;
 export interface EarlyBuy {
   wallet: string;
   slot: number;
+  timestamp: number | null;
   signature: string;
   amount: number;
 }
@@ -26,7 +27,7 @@ export function earlyBuys(mint: string, txs: FullTx[], windowSlots = B.launchWin
     const signers = new Set(tx.transaction.message.accountKeys.filter((k) => k.signer).map((k) => k.pubkey));
     for (const d of tokenDeltas(tx)) {
       if (d.mint !== mint || d.delta <= 0 || !signers.has(d.owner)) continue;
-      all.push({ wallet: d.owner, slot: tx.slot, signature: sigOf(tx), amount: d.delta });
+      all.push({ wallet: d.owner, slot: tx.slot, timestamp: tx.blockTime ?? null, signature: sigOf(tx), amount: d.delta });
     }
   }
   if (all.length === 0) return { buys: [], firstSlot: null };
@@ -34,7 +35,8 @@ export function earlyBuys(mint: string, txs: FullTx[], windowSlots = B.launchWin
   return { buys: all.filter((b) => b.slot <= firstSlot + windowSlots), firstSlot };
 }
 
-const key = (mint: string) => `engine:bundles:${mint}`;
+// v2 adds block times to buys (for the timeline).
+const key = (mint: string) => `engine:bundles:v2:${mint}`;
 export const cachedBundles = (mint: string) => peek<BundlesResponse>(key(mint));
 
 export async function runBundleDetection(mint: string, ctx: JobCtx): Promise<BundlesResponse> {
@@ -84,6 +86,7 @@ export async function runBundleDetection(mint: string, ctx: JobCtx): Promise<Bun
     buyers.push({
       wallet: b.wallet,
       slot: b.slot,
+      timestamp: b.timestamp ?? null,
       signature: b.signature,
       amount: b.amount,
       pctSupply: supply ? (b.amount / supply) * 100 : null,

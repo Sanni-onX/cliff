@@ -17,8 +17,8 @@ import {
 } from '@cliff/core';
 import { api } from '../lib/api';
 import { useAutoRun, useJob } from '../lib/useJob';
-import { useBundles, useDeployer, useHolders, useOhlcv, useTraders, useTrades } from '../lib/queries';
-import { DistributionBar, ImpactChart, OutcomeBar, PriceChart, ScoreRing, type ChartMarker } from './charts';
+import { useBundles, useDeployer, useHolders, useHoldersChart, useOhlcv, useTraders, useTrades } from '../lib/queries';
+import { DistributionBar, HoldersLine, ImpactChart, OutcomeBar, PriceChart, ScoreRing, type ChartMarker } from './charts';
 import { Icon } from './Icon';
 import { Address, AsOf, Banner, CgAttribution, Empty, ErrorState, LabelChip, Notes, Progress, RiskChip, Section, SeverityChip, Skeleton, Stat, TokenLogo } from './ui';
 
@@ -245,6 +245,7 @@ export function DeployerSection({ mint, onExpand, auto }: { mint: string; onExpa
                   <Stat label="Median lifespan" value={d.medianLifespanHours !== null ? `${d.medianLifespanHours.toFixed(0)}h` : '—'} sub="of dead/rugged" />
                 </div>
                 <OutcomeBar outcomes={d.outcomes} />
+                <SharedFunderNote d={d} />
                 {d.launches.length > 0 ? (
                   <div className="max-h-56 overflow-auto border border-line rounded-ctl">
                     <table className="table-dense w-full">
@@ -301,6 +302,85 @@ export function DeployerSection({ mint, onExpand, auto }: { mint: string; onExpa
   );
 }
 
+const HOLDER_RANGES = [['7', '7d'], ['30', '30d'], ['max', 'All']] as const;
+
+/** Holder count over time. Hidden when CoinGecko has no history for the token. */
+function HolderTrend({ mint }: { mint: string }) {
+  const [days, setDays] = useState<'7' | '30' | 'max'>('30');
+  const q = useHoldersChart(mint, days);
+  const pts = q.data?.points ?? [];
+  if (q.isError || (q.isSuccess && pts.length < 2 && days === '30')) return null;
+  const first = pts[0]?.[1];
+  const last = pts[pts.length - 1]?.[1];
+  const change = first && last != null ? ((last - first) / first) * 100 : null;
+  return (
+    <div className="mt-4">
+      <div className="flex items-baseline gap-3 mb-1">
+        <div className="label-meta">Holders over time</div>
+        {last != null ? (
+          <div className="mono text-sm">
+            {last.toLocaleString()}
+            {change != null ? (
+              <span className="ml-2 text-xs" style={{ color: change >= 0 ? 'var(--risk-low)' : 'var(--risk-critical)' }}>
+                {change >= 0 ? '+' : ''}
+                {change.toFixed(1)}% over {days === 'max' ? 'the full history' : `${days} days`}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+        <div className="ml-auto flex rounded-ctl border border-line overflow-hidden" role="group" aria-label="Holder history range">
+          {HOLDER_RANGES.map(([v, l]) => (
+            <button key={v} onClick={() => setDays(v)} aria-pressed={days === v} className={`px-2 h-6 text-xs mono ${days === v ? 'bg-s3 text-ink1' : 'text-ink3 hover:text-ink1'}`}>
+              {l}
+            </button>
+          ))}
+        </div>
+      </div>
+      {q.isLoading ? <Skeleton className="h-[140px]" /> : pts.length >= 2 ? <HoldersLine points={pts} /> : <div className="text-xs text-ink3 py-6">Not enough history for this range yet.</div>}
+    </div>
+  );
+}
+
+function SharedFunderNote({ d }: { d: DeployerSummary }) {
+  const s = d.sharedFunder;
+  if (!s) return null;
+  if (s.funderIsHub)
+    return (
+      <div className="text-xs text-ink3">
+        First funded from {s.funderLabel ?? 'a high-activity hub'} (<Address address={s.funder} to={`/wallet/${s.funder}`} />), so shared funding with other deployers is not meaningful.
+      </div>
+    );
+  if (!s.otherDeployers.length)
+    return (
+      <div className="text-xs text-ink3">
+        First funded by <Address address={s.funder} to={`/wallet/${s.funder}`} />. No other deployer scanned in Cliff shares this funder.
+      </div>
+    );
+  const launches = s.otherDeployers.reduce((a, x) => a + x.launches, 0);
+  const rugged = s.otherDeployers.reduce((a, x) => a + x.rugged, 0);
+  return (
+    <div className="rounded-ctl border p-3 space-y-2" style={{ borderColor: 'var(--cluster)' }}>
+      <div className="text-sm">
+        The funder <Address address={s.funder} to={`/wallet/${s.funder}`} /> also funded {s.otherDeployers.length} other deployer{s.otherDeployers.length === 1 ? '' : 's'}: {launches} launch{launches === 1 ? '' : 'es'}, {rugged} rugged.
+        <Link to="/methodology#deployer.shared_funder" className="ml-2 text-xs text-ink3 hover:text-accent">How this is found</Link>
+      </div>
+      <ul className="text-xs space-y-1">
+        {s.otherDeployers.slice(0, 8).map((o) => (
+          <li key={o.creator} className="flex items-center gap-2">
+            <Address address={o.creator} to={`/wallet/${o.creator}`} />
+            <span className="text-ink3">
+              {o.launches} launch{o.launches === 1 ? '' : 'es'} · {o.rugged} rugged · {o.dead} dead
+            </span>
+            <Link className="ml-auto mono text-ink3 hover:text-ink1" to={`/tx/${o.fundingSignature}`}>
+              funding tx
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function DistributionSection({ d, onCluster, auto }: { d: TokenDossier; onCluster?: (h: HoldersResponse) => void; auto?: boolean }) {
   const q = useHolders(d.mint);
   const qc = useQueryClient();
@@ -318,6 +398,7 @@ export function DistributionSection({ d, onCluster, auto }: { d: TokenDossier; o
   return (
     <Section title="Distribution" help="cluster.holders" right={<CgAttribution />}>
       {d.holders.distribution ? <DistributionBar dist={d.holders.distribution} /> : <div className="text-sm text-ink3">Holder distribution not available from CoinGecko.</div>}
+      <HolderTrend mint={d.mint} />
       <div className="grid grid-cols-2 gap-3 mt-4">
         <div className="rounded-ctl border border-line p-3">
           <div className="label-meta">Raw top-10</div>

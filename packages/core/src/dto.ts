@@ -176,11 +176,24 @@ export interface DeployerSummary extends Degradable {
   lastLaunchAt: number | null;
   labels: BehaviorLabel[];
   funder: string | null;
+  /** Other deployers Cliff has scanned whose first funding came from the same wallet. */
+  sharedFunder?: SharedFunder | null;
+}
+
+export interface SharedFunder {
+  funder: string;
+  fundingSignature: string;
+  /** True when the funder is an exchange or high-activity hub: shared funding then means nothing. */
+  funderIsHub: boolean;
+  funderLabel: string | null;
+  otherDeployers: { creator: string; fundingSignature: string; launches: number; rugged: number; dead: number }[];
 }
 
 export interface BundleBuyer {
   wallet: string;
   slot: number;
+  /** Block time, unix seconds; missing in results cached before it was recorded. */
+  timestamp?: number | null;
   signature: string;
   amount: number;
   pctSupply: number | null;

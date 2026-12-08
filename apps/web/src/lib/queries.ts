@@ -18,6 +18,15 @@ export const useRisk = (mint: string | undefined) =>
   useQuery({ queryKey: ['risk', mint], queryFn: () => api<RiskReport>(`/api/token/${mint}/risk`), enabled: !!mint, staleTime: 60_000 });
 export const useHolders = (mint: string | undefined) =>
   useQuery({ queryKey: ['holders', mint], queryFn: () => api<HoldersResponse>(`/api/token/${mint}/holders`), enabled: !!mint, staleTime: 120_000 });
+export type HolderPoint = [string, number];
+export const useHoldersChart = (mint: string | undefined, days: '7' | '30' | 'max') =>
+  useQuery({
+    queryKey: ['holders_chart', mint, days],
+    queryFn: () => api<{ points: HolderPoint[]; asOf: number }>(`/api/token/${mint}/holders_chart?days=${days}`),
+    enabled: !!mint,
+    staleTime: 600_000,
+    retry: false,
+  });
 export const useTraders = (mint: string | undefined, enabled = true) =>
   useQuery({ queryKey: ['traders', mint], queryFn: () => api<TradersResponse>(`/api/token/${mint}/traders`), enabled: !!mint && enabled, staleTime: 120_000 });
 export const useDeployer = (mint: string | undefined, enabled = true) =>

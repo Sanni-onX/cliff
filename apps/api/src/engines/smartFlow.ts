@@ -178,7 +178,8 @@ async function tradesSince(sinceS: number, mint?: string): Promise<SmartTrade[]>
     .where(mint ? and(gte(schema.smartTrades.ts, sinceS), eq(schema.smartTrades.mint, mint)) : gte(schema.smartTrades.ts, sinceS))
     .orderBy(desc(schema.smartTrades.ts))
     .limit(2000);
-  return rows.map((r) => ({ wallet: r.wallet, mint: r.mint, symbol: r.symbol, pool: r.pool, signature: r.signature, kind: r.kind as 'buy' | 'sell', volumeUsd: r.volumeUsd, timestamp: r.ts }));
+  const smart = await smartWallets();
+  return rows.filter((r) => smart.has(r.wallet)).map((r) => ({ wallet: r.wallet, mint: r.mint, symbol: r.symbol, pool: r.pool, signature: r.signature, kind: r.kind as 'buy' | 'sell', volumeUsd: r.volumeUsd, timestamp: r.ts }));
 }
 
 export async function smartFlow(hours: number = F.windowHours): Promise<SmartFlowResponse> {
@@ -199,7 +200,8 @@ export async function recentSmartBuys(limit = 20, hours = 6, minUsd: number = F.
     .select({ t: schema.smartTrades, p: schema.walletPerformance })
     .from(schema.smartTrades)
     .leftJoin(schema.walletPerformance, eq(schema.walletPerformance.address, schema.smartTrades.wallet))
-    .where(and(eq(schema.smartTrades.kind, 'buy'), gte(schema.smartTrades.ts, since), gte(schema.smartTrades.volumeUsd, minUsd)))
+    // Only wallets that still qualify: a wallet later found to be a relayer drops out.
+    .where(and(eq(schema.smartTrades.kind, 'buy'), gte(schema.smartTrades.ts, since), gte(schema.smartTrades.volumeUsd, minUsd), eq(schema.walletPerformance.isSmartMoney, 1)))
     .orderBy(desc(schema.smartTrades.ts))
     .limit(Math.min(100, limit));
   return rows.map(({ t, p }) => ({

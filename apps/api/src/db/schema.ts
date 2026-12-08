@@ -182,6 +182,14 @@ export const smartTrades = sqliteTable(
   (t) => ({ pk: primaryKey({ columns: [t.signature, t.wallet] }) }),
 );
 
+/** Last relayer check per wallet (see engines/relayer.ts). */
+export const relayerChecks = sqliteTable('relayer_checks', {
+  address: text('address').primaryKey(),
+  checkedAt: integer('checked_at').notNull(),
+  sampled: integer('sampled').notNull(),
+  relayed: integer('relayed').notNull(),
+});
+
 /** Tokens queued for the smart-money crawl, and when their top traders were last read. */
 export const crawlTokens = sqliteTable('crawl_tokens', {
   mint: text('mint').primaryKey(),

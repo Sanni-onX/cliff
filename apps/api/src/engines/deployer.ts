@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, ne } from 'drizzle-orm';
 import {
   THRESHOLDS,
   toNum,
@@ -6,6 +6,7 @@ import {
   type DeployerSummary,
   type Launch,
   type LaunchOutcome,
+  type SharedFunder,
 } from '@cliff/core';
 import { db, schema } from '../db';
 import { cached, peek, put, TTL } from '../cache';
@@ -14,6 +15,7 @@ import { historyFull } from '../providers/helius';
 import type { JobCtx } from '../jobs';
 import { feePayerOf, mintInitializations, sigOf, tokenDeltas } from './solanaTx';
 import { describeErr, median } from './util';
+import { firstFunding, hubCheck } from './funding';
 import { configured } from '../env';
 
 const T = THRESHOLDS;
@@ -315,6 +317,7 @@ export async function summarize(creatorInfo: CreatorInfo, notes: string[] = []):
     .filter((x): x is number => x !== null && x >= 0);
   const ts = launches.map((l) => l.timestamp).filter((x): x is number => !!x);
   const funding = await db.select().from(schema.fundingEdges).where(eq(schema.fundingEdges.to, creator)).limit(1);
+  const sharedFunder = funding[0] ? await sharedFunderOf(creator, funding[0].from, funding[0].sig) : null;
   return {
     creator,
     creatorSource: creatorInfo.source,
@@ -329,9 +332,35 @@ export async function summarize(creatorInfo: CreatorInfo, notes: string[] = []):
     lastLaunchAt: ts.length ? Math.max(...ts) : null,
     labels: deployerLabels(creator, launches),
     funder: funding[0]?.from ?? null,
+    sharedFunder,
     degraded: creatorInfo.notes.length + notes.length > 0,
     notes: [...creatorInfo.notes, ...notes],
     asOf: Date.now(),
+  };
+}
+
+/** Other scanned deployers whose first funding came from the same wallet. */
+async function sharedFunderOf(creator: string, funder: string, fundingSignature: string): Promise<SharedFunder> {
+  const rows = await db
+    .select({ creator: schema.launches.creator, sig: schema.fundingEdges.sig, outcome: schema.launches.outcome })
+    .from(schema.fundingEdges)
+    .innerJoin(schema.launches, eq(schema.launches.creator, schema.fundingEdges.to))
+    .where(and(eq(schema.fundingEdges.from, funder), ne(schema.fundingEdges.to, creator)));
+  const by = new Map<string, SharedFunder['otherDeployers'][number]>();
+  for (const r of rows) {
+    const d = by.get(r.creator) ?? { creator: r.creator, fundingSignature: r.sig, launches: 0, rugged: 0, dead: 0 };
+    d.launches++;
+    if (r.outcome === 'rugged') d.rugged++;
+    else if (r.outcome === 'dead') d.dead++;
+    by.set(r.creator, d);
+  }
+  const hub = by.size ? await hubCheck(funder).catch(() => null) : null;
+  return {
+    funder,
+    fundingSignature,
+    funderIsHub: !!hub?.hub,
+    funderLabel: hub?.label ?? null,
+    otherDeployers: hub?.hub ? [] : [...by.values()].sort((a, b) => b.launches - a.launches).slice(0, 25),
   };
 }
 
@@ -359,6 +388,11 @@ export async function runDeployerScan(creatorOrMint: { mint?: string; creator?: 
         .onConflictDoNothing();
   }
   const notes = await refreshOutcomes(info.creator, ctx);
+  if (configured.helius) {
+    ctx.progress('Finding who funded the creator', 92);
+    // Stored permanently once found; lets this deployer be matched against others with the same funder.
+    await firstFunding(info.creator).catch((e) => notes.push(`Funding source not read: ${describeErr(e)}`));
+  }
   const summary = await summarize(info, notes);
   for (const l of summary.labels) {
     await db

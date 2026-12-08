@@ -124,7 +124,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const isHome = useLocation().pathname === '/';
   return (
     <div className="h-full flex flex-col">
-      <header className="h-12 shrink-0 grid grid-cols-[1fr_minmax(0,36rem)_1fr] items-center gap-3 px-3 border-b border-line bg-s1">
+      <header className="h-12 shrink-0 grid grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[1fr_minmax(0,36rem)_1fr] items-center gap-3 px-3 border-b border-line bg-s1">
         <div className="flex items-center gap-1">
           <button className="btn-ghost h-9 w-9 justify-center px-0" onClick={() => setNavOpen(true)} aria-label="Open menu" aria-expanded={navOpen}>
             <Icon name="menu" size={18} />
@@ -138,10 +138,10 @@ export function Shell({ children }: { children: ReactNode }) {
         {isHome ? (
           <div />
         ) : (
-          <button onClick={() => setOpen(true)} className="w-full h-8 flex items-center gap-2 rounded-full border border-line bg-bg px-3 text-sm text-ink3 hover:border-line-strong">
+          <button onClick={() => setOpen(true)} aria-label="Search token, wallet, transaction or asset" className="w-full h-8 flex items-center gap-2 rounded-full border border-line bg-bg px-3 text-sm text-ink3 hover:border-line-strong">
             <Icon name="search" size={14} />
-            <span className="truncate">Search token, wallet, tx or asset…</span>
-            <kbd className="ml-auto mono text-[11px] border border-line rounded px-1">Ctrl K</kbd>
+            <span className="truncate"><span className="sm:hidden">Search</span><span className="hidden sm:inline">Search token, wallet, tx or asset…</span></span>
+            <kbd className="ml-auto hidden sm:inline mono text-[11px] border border-line rounded px-1">Ctrl K</kbd>
           </button>
         )}
         <div className="flex items-center justify-end gap-3">

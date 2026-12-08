@@ -191,3 +191,7 @@ textarea:focus-visible {
   border: 1px solid var(--border);
   border-radius: 6px;
 }
+
+/* Horizontal toolbars that scroll on narrow screens without showing a bar. */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

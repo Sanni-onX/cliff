@@ -39,6 +39,7 @@ const MIGRATIONS: string[] = [
   `CREATE TABLE IF NOT EXISTS smart_trades (signature TEXT NOT NULL, wallet TEXT NOT NULL, mint TEXT NOT NULL, symbol TEXT, pool TEXT NOT NULL, kind TEXT NOT NULL, volume_usd REAL, ts INTEGER NOT NULL, PRIMARY KEY (signature, wallet))`,
   `CREATE INDEX IF NOT EXISTS smart_trades_ts ON smart_trades(ts)`,
   `CREATE TABLE IF NOT EXISTS creator_moves (creator TEXT NOT NULL, mint TEXT NOT NULL, sig TEXT NOT NULL, delta REAL NOT NULL, ts INTEGER, PRIMARY KEY (creator, mint, sig))`,
+  `CREATE TABLE IF NOT EXISTS relayer_checks (address TEXT PRIMARY KEY, checked_at INTEGER NOT NULL, sampled INTEGER NOT NULL, relayed INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS crawl_tokens (mint TEXT PRIMARY KEY, symbol TEXT, source TEXT NOT NULL, priority INTEGER NOT NULL, queued_at INTEGER NOT NULL, crawled_at INTEGER)`,
   `CREATE TABLE IF NOT EXISTS wallet_expansions (address TEXT PRIMARY KEY, expanded_at INTEGER NOT NULL, mints_queued INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS launch_pools (pool TEXT PRIMARY KEY, mint TEXT NOT NULL, symbol TEXT, name TEXT, image_url TEXT, dex TEXT, created_at INTEGER, first_seen INTEGER NOT NULL, reserve_usd REAL, fdv_usd REAL, vol_m5 REAL, vol_h1 REAL, buys_h1 INTEGER, sells_h1 INTEGER, buyers_h1 INTEGER, sellers_h1 INTEGER, price_change_h1 REAL, mint_authority TEXT, freeze_authority TEXT, top10_pct REAL, deployer TEXT, checked_at INTEGER, updated_at INTEGER)`,

@@ -18,7 +18,8 @@ export type BehaviorLabelId =
   | 'whale'
   | 'deployer'
   | 'program'
-  | 'burn';
+  | 'burn'
+  | 'relayer';
 
 export interface BehaviorLabel {
   id: BehaviorLabelId;

@@ -7,6 +7,7 @@ import { configured, env } from '../env';
 import { log } from '../log';
 import { inBackground } from '../providers/http';
 import { ingestTraders } from './smartMoney';
+import { checkSmartWallets } from './relayer';
 
 /**
  * Smart-money discovery without waiting for users.
@@ -148,7 +149,7 @@ async function crawlBatch(n: number): Promise<number> {
 }
 
 let running = false;
-let lastRun: { at: number; queued: number; expanded: number; crawled: number } | null = null;
+let lastRun: { at: number; queued: number; expanded: number; crawled: number; relayers: number } | null = null;
 
 export async function discoveryRun() {
   if (running) return lastRun;
@@ -167,7 +168,8 @@ export async function discoveryRun() {
       }
     }
     const crawled = await crawlBatch(env.SMART_MONEY_CRAWL_TOKENS);
-    lastRun = { at: Date.now(), queued, expanded, crawled };
+    const relayers = configured.alchemy ? await checkSmartWallets(15) : 0;
+    lastRun = { at: Date.now(), queued, expanded, crawled, relayers };
     log.info('discovery.run', lastRun);
     return lastRun;
   } finally {

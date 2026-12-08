@@ -94,7 +94,10 @@ function Workspace() {
   const [hops, setHops] = useState<number>(THRESHOLDS.funding.defaultHops);
   // Findings start closed to keep the canvas calm; the toolbar toggle opens them.
   const [showFindings, setShowFindings] = useState(false);
-  const [showInspector, setShowInspector] = useState(true);
+  // Below laptop width the inspector would cover most of the graph, so it starts hidden there
+  // and opens when something is selected.
+  const narrow = typeof window !== 'undefined' && window.innerWidth < 1024;
+  const [showInspector, setShowInspector] = useState(!narrow);
   const [showTimeline, setShowTimeline] = useState(true);
   const [search, setSearch] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
@@ -317,7 +320,10 @@ function Workspace() {
   // Floating chrome geometry: the canvas is full-bleed and panels sit over it.
   const INSPECTOR_W = 360;
   const TIMELINE_H = showTimeline ? 34 : 28;
-  const rightInset = showInspector ? INSPECTOR_W + 24 : 12;
+  const rightInset = showInspector && !narrow ? INSPECTOR_W + 24 : showInspector ? 12 : 56;
+  useEffect(() => {
+    if (narrow && (ws.selected || ws.selectedEdge)) setShowInspector(true);
+  }, [narrow, ws.selected, ws.selectedEdge]);
   const bottomInset = TIMELINE_H + 20;
   const smartActive = ws.highlight?.findingId === SMART_HIGHLIGHT;
   const wantBar = !!ws.selected && (hoverNode === ws.selected || hoverBar);
@@ -332,7 +338,7 @@ function Workspace() {
   return (
     <div className="flex-1 min-h-0 relative overflow-hidden">
       {/* toolbar: transparent strip, controls grouped into floating capsules */}
-      <div className="absolute top-3 left-3 z-20 flex items-center gap-2 pointer-events-none" style={{ right: rightInset }}>
+      <div className={`absolute top-3 left-3 z-20 flex items-center gap-2 ${narrow ? "overflow-x-auto no-scrollbar pointer-events-auto" : "pointer-events-none"}`} style={{ right: rightInset }}>
         <div className="float-pill !shrink pointer-events-auto pl-3 pr-2 min-w-[7rem]">
           <input className="bg-transparent text-sm font-medium outline-none rounded px-1 min-w-0 w-full max-w-56 focus:bg-s2" value={ws.title} onChange={(e) => ws.setTitle(e.target.value)} aria-label="Investigation title" />
           <span className="hidden xl:inline text-[11px] text-ink3 mono whitespace-nowrap px-1">
@@ -444,15 +450,15 @@ function Workspace() {
               <Icon name="cluster" size={14} /> Group ({ws.multi.length})
             </button>
           ) : null}
-          <button className="btn-ghost disabled:opacity-40" onClick={() => save()} disabled={saving || nodeCount === 0}>
+          <button className="btn-ghost disabled:opacity-40" onClick={() => save()} disabled={saving || nodeCount === 0} aria-label="Save investigation">
             <Icon name="save" size={14} /> <span className="hidden xl:inline">Save</span>
           </button>
-          <button className="btn-ghost disabled:opacity-40" onClick={() => save(true)} disabled={saving || nodeCount === 0}>
+          <button className="btn-ghost disabled:opacity-40" onClick={() => save(true)} disabled={saving || nodeCount === 0} aria-label="Copy public read-only link">
             <Icon name="share" size={14} /> <span className="hidden xl:inline">Share</span>
           </button>
           <Popover.Root>
             <Popover.Trigger asChild>
-              <button className="btn-ghost disabled:opacity-40" disabled={nodeCount === 0}>
+              <button className="btn-ghost disabled:opacity-40" disabled={nodeCount === 0} aria-label="Export">
                 <Icon name="download" size={14} /> <span className="hidden xl:inline">Export</span>
               </button>
             </Popover.Trigger>
@@ -464,7 +470,15 @@ function Workspace() {
                   ['Graph JSON (with evidence)', () => exportJson(ws.title, Object.values(ws.nodes), Object.values(ws.edges), ws.findings)],
                   ['Findings CSV', () => exportFindingsCsv(ws.title, ws.findings)],
                 ].map(([l, fn]) => (
-                  <button key={l as string} className="w-full text-left px-2 py-1.5 text-sm rounded hover:bg-s3" onClick={fn as () => void}>
+                  <button
+                    key={l as string}
+                    className="w-full text-left px-2 py-1.5 text-sm rounded hover:bg-s3"
+                    onClick={() =>
+                      Promise.resolve()
+                        .then(fn as () => unknown)
+                        .catch((e) => ws.toast({ text: `Export failed: ${e instanceof Error ? e.message : 'an image on the canvas could not be read'}`, tone: 'error' }))
+                    }
+                  >
                     {l as string}
                   </button>
                 ))}
@@ -683,7 +697,7 @@ function Workspace() {
         </div>
         {/* inspector: floating card on the right, hideable */}
         {showInspector ? (
-          <aside className="absolute top-3 right-3 bottom-3 z-20 float-panel flex flex-col overflow-hidden" style={{ width: INSPECTOR_W }} aria-label="Inspector">
+          <aside className="absolute top-3 right-3 bottom-3 z-20 float-panel flex flex-col overflow-hidden" style={{ width: `min(${INSPECTOR_W}px, calc(100vw - 24px))` }} aria-label="Inspector">
             <header className="shrink-0 flex items-center justify-between pl-4 pr-2 py-1.5 border-b border-line/60">
               <span className="label-meta">Inspector</span>
               <button className="btn-ghost px-1.5" onClick={() => setShowInspector(false)} aria-label="Hide inspector">

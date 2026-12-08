@@ -184,7 +184,7 @@ export function patchFromBundles(mint: string, b: BundlesResponse): GraphPatch {
         meta: { pctSupply: x.pctSupply, stillHeldPct: x.stillHeldPct },
       });
       nodes.push(wn);
-      edges.push(edge('TRADED', wn.id, tn, [ev({ signatures: [x.signature], slot: x.slot, amount: { value: x.amount, unit: 'TOKEN', mint }, source: 'helius', explanation: `Launch-window buy: ${x.pctSupply?.toFixed(2) ?? '?'}% of supply; ${x.stillHeldPct?.toFixed(0) ?? '?'}% still held` })]));
+      edges.push(edge('TRADED', wn.id, tn, [ev({ signatures: [x.signature], slot: x.slot, timestamp: x.timestamp ?? undefined, amount: { value: x.amount, unit: 'TOKEN', mint }, source: 'helius', explanation: `Launch-window buy: ${x.pctSupply?.toFixed(2) ?? '?'}% of supply; ${x.stillHeldPct?.toFixed(0) ?? '?'}% still held` })]));
       if (x.funder) {
         nodes.push(walletNode(x.funder));
         edges.push(edge('FUNDED', nodeId('wallet', x.funder), wn.id, [ev({ signatures: [], source: 'helius', explanation: 'First SOL funding (see funding trace for signature)' })]));
@@ -193,7 +193,7 @@ export function patchFromBundles(mint: string, b: BundlesResponse): GraphPatch {
     for (let i = 1; i < g.buyers.length; i++) {
       const a = g.buyers[0]!;
       const c = g.buyers[i]!;
-      edges.push(edge('SAME_SLOT_BUY', nodeId('wallet', a.wallet), nodeId('wallet', c.wallet), [ev({ signatures: [a.signature, c.signature], slot: g.slot, source: 'derived', confidence: g.sharedFunder ? 0.9 : 0.6, explanation: `Both bought in slot ${g.slot}${g.sharedFunder ? ' and share a funder' : ''}` })]));
+      edges.push(edge('SAME_SLOT_BUY', nodeId('wallet', a.wallet), nodeId('wallet', c.wallet), [ev({ signatures: [a.signature, c.signature], slot: g.slot, timestamp: a.timestamp ?? undefined, source: 'derived', confidence: g.sharedFunder ? 0.9 : 0.6, explanation: `Both bought in slot ${g.slot}${g.sharedFunder ? ' and share a funder' : ''}` })]));
     }
   }
   return { nodes, edges, truncated: false };

@@ -214,6 +214,7 @@ export function Canvas({
     >
       <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="#252B34" />
       <MiniMap
+        className="hidden md:block"
         pannable
         zoomable
         style={{ width: 150, height: 96, right: (insets?.right ?? 12) - 15, bottom: (insets?.bottom ?? 12) - 15 }}

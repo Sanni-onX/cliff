@@ -176,6 +176,14 @@ export const METHODOLOGY: MethodologyRule[] = [
     sources: ['Helius', 'CoinGecko'],
   },
   {
+    id: 'deployer.shared_funder',
+    title: 'Deployers sharing a funder',
+    appliesTo: 'Token → deployer',
+    rule: 'The deployer\'s first funder (funding source rule) is compared with the first funders of every other deployer Cliff has scanned. Each match is listed with its own funding signature and its launch record. Matches are not shown when the funder is an exchange or high-activity hub.',
+    sources: ['Helius getTransactionsForAddress (asc)', 'Cliff launch records'],
+    limitations: 'Only deployers someone has already scanned in Cliff are compared, so an empty list does not mean the funder has no other deployers. Funding through an intermediate wallet is not followed.',
+  },
+  {
     id: 'funding.first',
     title: 'Funding source',
     appliesTo: 'Wallet → funder',
@@ -238,6 +246,14 @@ export const METHODOLOGY: MethodologyRule[] = [
     appliesTo: 'Liquidity',
     rule: `Total pool reserve < $${T.liquidity.criticalLiquidityUsd.toLocaleString()} is CRITICAL, < $${T.liquidity.lowLiquidityUsd.toLocaleString()} is HIGH. Liquidity/FDV < ${T.liquidity.liqToFdvLowPct}% is MEDIUM.`,
     sources: ['CoinGecko token pools'],
+  },
+  {
+    id: 'label.relayer',
+    title: 'Relayer',
+    appliesTo: 'Wallet label',
+    rule: 'From a wallet\'s 6 most recent successful transactions (at least 4 needed): when in 60% or more of them it paid the fee while another signer\'s token balances changed and its own did not, it is a relayer. Relayers never count as smart money, because the trades credited to them belong to many different people.',
+    sources: ['Solana RPC transactions'],
+    limitations: 'Checked for smart-money wallets only, every 7 days. A relayer that also trades for itself can still pass.',
   },
   {
     id: 'feed.traction',

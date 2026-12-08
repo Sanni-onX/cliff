@@ -8,6 +8,17 @@ function download(name: string, href: string) {
   a.click();
 }
 
+const TRANSPARENT_PX = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+function sameOrigin(src: string) {
+  if (!src || src.startsWith('data:') || src.startsWith('blob:')) return true;
+  try {
+    return new URL(src, location.href).origin === location.origin;
+  } catch {
+    return false;
+  }
+}
+
 const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'investigation';
 
 /** Exports the canvas with an attribution watermark. */
@@ -19,6 +30,11 @@ export async function exportImage(kind: 'png' | 'svg', nodes: Node[], title: str
   const h = Math.min(4000, Math.max(500, bounds.height + 200));
   const vp = getViewportForBounds(bounds, w, h, 0.1, 2, 0.1);
   const opts = {
+    // Token logos come from other hosts that refuse cross-origin reads, which
+    // makes html-to-image reject the whole export. Leave them out; the
+    // symbol text next to each logo stays.
+    filter: (el: HTMLElement) => !(el instanceof HTMLImageElement && !sameOrigin(el.src)),
+    imagePlaceholder: TRANSPARENT_PX,
     backgroundColor: '#0A0C0F',
     width: w,
     height: h,

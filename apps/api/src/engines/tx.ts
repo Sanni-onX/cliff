@@ -23,23 +23,29 @@ export const programName = (p: string) => PROGRAM_NAMES[p] ?? seedLabelFor(p)?.n
 
 /** Pure: human summary of a parsed transaction. */
 export function summarizeTx(tx: FullTx, symbols: Map<string, string>): string {
-  const payer = feePayerOf(tx);
+  const feePayer = feePayerOf(tx);
   const inits = mintInitializations(tx);
-  if (inits.length) return `${shortAddr(payer)} created token ${symbols.get(inits[0]!.mint) ?? shortAddr(inits[0]!.mint)} via ${inits[0]!.platform}`;
-  const td = tokenDeltas(tx).filter((d) => d.owner === payer && d.mint !== WELL_KNOWN_MINTS.WSOL);
+  if (inits.length) return `${shortAddr(feePayer)} created token ${symbols.get(inits[0]!.mint) ?? shortAddr(inits[0]!.mint)} via ${inits[0]!.platform}`;
+  // Relayed (gasless) trades: a relayer pays the fee while the trader co-signs and its balances move.
+  // Describe the first signer whose token balances changed, and name the fee payer when it differs.
+  const allTd = tokenDeltas(tx);
+  const signers = tx.transaction.message.accountKeys.filter((k) => k.signer).map((k) => k.pubkey);
+  const payer = signers.find((s) => allTd.some((d) => d.owner === s)) ?? feePayer;
+  const paidBy = payer !== feePayer ? ` (fee paid by ${shortAddr(feePayer)})` : '';
+  const td = allTd.filter((d) => d.owner === payer && d.mint !== WELL_KNOWN_MINTS.WSOL);
   const sol = solDeltas(tx).find((d) => d.account === payer)?.delta ?? 0;
-  const wsol = tokenDeltas(tx).find((d) => d.owner === payer && d.mint === WELL_KNOWN_MINTS.WSOL)?.delta ?? 0;
+  const wsol = allTd.find((d) => d.owner === payer && d.mint === WELL_KNOWN_MINTS.WSOL)?.delta ?? 0;
   const solNet = sol + wsol;
   const venue = programsOf(tx).map((p) => PROGRAM_NAMES[p]).find((n) => n && !['System', 'SPL Token', 'Token-2022', 'Associated Token'].includes(n));
   const sym = (m: string) => symbols.get(m) ?? shortAddr(m);
   const gained = td.filter((d) => d.delta > 0);
   const lost = td.filter((d) => d.delta < 0);
   if (gained.length === 1 && lost.length === 0 && solNet < 0)
-    return `${shortAddr(payer)} bought ${gained[0]!.delta.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${sym(gained[0]!.mint)} for ${Math.abs(solNet).toFixed(4)} SOL${venue ? ` via ${venue}` : ''}`;
+    return `${shortAddr(payer)} bought ${gained[0]!.delta.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${sym(gained[0]!.mint)} for ${Math.abs(solNet).toFixed(4)} SOL${venue ? ` via ${venue}` : ''}${paidBy}`;
   if (lost.length === 1 && gained.length === 0 && solNet > 0)
-    return `${shortAddr(payer)} sold ${Math.abs(lost[0]!.delta).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${sym(lost[0]!.mint)} for ${solNet.toFixed(4)} SOL${venue ? ` via ${venue}` : ''}`;
+    return `${shortAddr(payer)} sold ${Math.abs(lost[0]!.delta).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${sym(lost[0]!.mint)} for ${solNet.toFixed(4)} SOL${venue ? ` via ${venue}` : ''}${paidBy}`;
   if (gained.length === 1 && lost.length === 1)
-    return `${shortAddr(payer)} swapped ${Math.abs(lost[0]!.delta).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${sym(lost[0]!.mint)} → ${gained[0]!.delta.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${sym(gained[0]!.mint)}${venue ? ` via ${venue}` : ''}`;
+    return `${shortAddr(payer)} swapped ${Math.abs(lost[0]!.delta).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${sym(lost[0]!.mint)} → ${gained[0]!.delta.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${sym(gained[0]!.mint)}${venue ? ` via ${venue}` : ''}${paidBy}`;
   const transfers = allInstructions(tx).filter(({ ix }) => ix.programId === PROGRAM_IDS.system && typeof ix.parsed === 'object' && ix.parsed?.type === 'transfer');
   if (transfers.length === 1 && td.length === 0) {
     const info = (transfers[0]!.ix.parsed as { info: { source: string; destination: string; lamports: number } }).info;
