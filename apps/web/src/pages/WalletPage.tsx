@@ -4,7 +4,7 @@ import { fmtAge, fmtNum, fmtPct, fmtUsd, type DeployerSummary, type FundingHop, 
 import { api } from '../lib/api';
 import { useAutoRun, useJob } from '../lib/useJob';
 import { useWallet } from '../lib/queries';
-import { Address, Banner, Empty, ErrorState, LabelChip, Notes, Progress, RiskChip, Section, Skeleton, Stat } from '../components/ui';
+import { Address, Banner, CgAttribution, Empty, ErrorState, LabelChip, Notes, Progress, RiskChip, Section, Skeleton, Stat } from '../components/ui';
 import { OutcomeBar } from '../components/charts';
 import { Icon } from '../components/Icon';
 
@@ -72,7 +72,7 @@ export function WalletBody({ w, compact, auto, summary }: { w: WalletProfile; co
         ) : null}
       </Section>}
       {w.performance ? (
-        <Section title="Trading performance" help="label.smart_money">
+        <Section title="Trading performance" help="label.smart_money" right={<CgAttribution />}>
           <div className={`grid ${compact ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'} gap-3`}>
             <Stat label="Realized PnL" value={fmtUsd(w.performance.realizedPnlUsd)} />
             <Stat label="Win rate" value={fmtPct(w.performance.winRate * 100, 0)} />
@@ -83,7 +83,7 @@ export function WalletBody({ w, compact, auto, summary }: { w: WalletProfile; co
       ) : null}
       {summary ? null : (
       <>
-      <Section title="Tokens launched" help="launch.detect">
+      <Section title="Tokens launched" help="launch.detect" right={l?.scanned ? <CgAttribution price /> : null}>
         {l?.scanned ? (
           <>
             <OutcomeBar outcomes={l.outcomes} />
@@ -111,7 +111,7 @@ export function WalletBody({ w, compact, auto, summary }: { w: WalletProfile; co
         ) : null}
       </Section>
       {!compact || auto ? (
-        <Section title="Holdings">
+        <Section title="Holdings" right={<CgAttribution price />}>
           {w.holdings.length === 0 ? (
             <Empty>No token holdings.</Empty>
           ) : (

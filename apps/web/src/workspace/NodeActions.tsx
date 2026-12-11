@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import { NodeToolbar, Position } from '@xyflow/react';
 import type { BaseNode, EdgeKind, ExpandAction } from '@cliff/core';
 import { Icon } from '../components/Icon';
@@ -60,10 +61,25 @@ export function NodeActions({
   const collapse = useWorkspace((s) => s.collapseExpansion);
   const toast = useWorkspace((s) => s.toast);
   const toggles = TOGGLES[node.kind] ?? [];
+  // The bar is centered on its node, so near the right edge it would slide under the
+  // inspector and hide its last buttons. Shift it back into the visible canvas.
+  const bar = useRef<HTMLDivElement>(null);
+  const [shift, setShift] = useState(0);
+  const applied = useRef(0);
+  useLayoutEffect(() => {
+    if (!visible || !bar.current) return;
+    const r = bar.current.getBoundingClientRect();
+    const left = r.left - applied.current;
+    const limit = (document.querySelector('aside[aria-label="Inspector"]')?.getBoundingClientRect().left ?? window.innerWidth) - 12;
+    applied.current = Math.round(Math.max(12 - left, Math.min(0, limit - (left + r.width))));
+    setShift(applied.current);
+  }, [visible, node.id, expansions]);
   if (!toggles.length) return null;
   return (
     <NodeToolbar nodeId={node.id} isVisible position={Position.Bottom} offset={14}>
       <div
+        ref={bar}
+        style={{ transform: `translateX(${shift}px)` }}
         className={`float-pill nodrag nopan transition-opacity duration-150 ${visible ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
         role="toolbar"
         aria-label="Add or remove related nodes"

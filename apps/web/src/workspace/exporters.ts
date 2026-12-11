@@ -21,6 +21,9 @@ function sameOrigin(src: string) {
 
 const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'investigation';
 
+const creditLine = (title: string) => `${title} · Cliff · Powered by Coingecko API · exported ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+const escapeXml = (t: string) => t.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
 /** Exports the canvas with an attribution watermark. */
 export async function exportImage(kind: 'png' | 'svg', nodes: Node[], title: string) {
   const viewport = document.querySelector<HTMLElement>('.react-flow__viewport');
@@ -41,7 +44,11 @@ export async function exportImage(kind: 'png' | 'svg', nodes: Node[], title: str
     style: { width: `${w}px`, height: `${h}px`, transform: `translate(${vp.x}px, ${vp.y}px) scale(${vp.zoom})` },
   };
   if (kind === 'svg') {
-    download(`${slug(title)}.svg`, await (await import('html-to-image')).toSvg(viewport, opts));
+    const url = await (await import('html-to-image')).toSvg(viewport, opts);
+    const svg = decodeURIComponent(url.slice(url.indexOf(',') + 1));
+    const credit = `<text x="12" y="${h - 10}" font-family="Inter, sans-serif" font-size="12" fill="#6B7585">${escapeXml(creditLine(title))}</text>`;
+    const end = svg.lastIndexOf('</svg>');
+    download(`${slug(title)}.svg`, URL.createObjectURL(new Blob([svg.slice(0, end) + credit + svg.slice(end)], { type: 'image/svg+xml' })));
     return;
   }
   const png = await (await import('html-to-image')).toPng(viewport, opts);
@@ -57,12 +64,12 @@ export async function exportImage(kind: 'png' | 'svg', nodes: Node[], title: str
   ctx.drawImage(img, 0, 0);
   ctx.fillStyle = '#6B7585';
   ctx.font = '12px Inter, sans-serif';
-  ctx.fillText(`${title} · Cliff · Data by CoinGecko API · exported ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`, 12, c.height - 10);
+  ctx.fillText(creditLine(title), 12, c.height - 10);
   download(`${slug(title)}.png`, c.toDataURL('image/png'));
 }
 
 export function exportJson(title: string, nodes: BaseNode[], edges: GraphEdge[], findings: Finding[]) {
-  const blob = new Blob([JSON.stringify({ title, exportedAt: new Date().toISOString(), attribution: 'Data by CoinGecko API', nodes, edges, findings }, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ title, exportedAt: new Date().toISOString(), attribution: 'Powered by Coingecko API', nodes, edges, findings }, null, 2)], { type: 'application/json' });
   download(`${slug(title)}.json`, URL.createObjectURL(blob));
 }
 

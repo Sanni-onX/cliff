@@ -202,10 +202,16 @@ export function Stat({ label, value, sub }: { label: string; value: ReactNode; s
   );
 }
 
-export function CgAttribution({ className = '' }: { className?: string }) {
+/**
+ * Credit shown beside every data set that comes from CoinGecko. The wording is
+ * taken from brand.coingecko.com/resources/attribution-guide: "Powered by
+ * Coingecko API" covers market and on-chain DEX data; use `price` where only
+ * the dollar values are theirs (e.g. balances read over RPC).
+ */
+export function CgAttribution({ className = '', price = false }: { className?: string; price?: boolean }) {
   return (
-    <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer" className={`text-xs text-ink3 hover:text-ink2 ${className}`}>
-      Data by CoinGecko API
+    <a href="https://www.coingecko.com/en/api?utm_source=cliff&utm_medium=referral" target="_blank" rel="noreferrer" className={`text-xs text-ink3 hover:text-ink2 whitespace-nowrap ${className}`}>
+      {price ? 'Price data by Coingecko' : 'Powered by Coingecko API'}
     </a>
   );
 }

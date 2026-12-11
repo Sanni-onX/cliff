@@ -1,44 +1,58 @@
-# Demo script (about 3 minutes)
+# Demo video and script
 
-Recorded against the live deployment. Pick tokens on the day: the home feeds change by the minute, so choose a fresh token from **Gaining traction** and a known one (BONK) for the steady parts.
+The finished video is [docs/demo/cliff-demo.mp4](demo/cliff-demo.mp4): 2 min 19 s, 1080p, narrated, with burned-in captions and a separate [subtitle file](demo/cliff-demo.srt). It was recorded from the running app on live data on 2026-12-11. The token was scanned beforehand, so the scans finish quickly on screen. The edits are zooms, captions and the two title cards.
 
-Before recording:
+To record it again or present it live, use the same token. Its history no longer changes much:
 
-- Leave the server running for at least 30 minutes so the smart-money crawl and the launch watcher have data.
-- Run one deployer scan on a pump.fun token from a serial deployer, so its launch history is cached and the scan finishes on camera in seconds.
-- Use a 1280×800 or larger window.
+- sherk, mint `VLhRrSBvBD2nXkNyZT3eFfNnpKDB5nTW4u5kPyYpump`
+- Open it once beforehand and run the deployer and launch scans, so they are cached.
+- Leave the server running for at least 30 minutes first, so the home feeds and the Smart Money Board have data.
+- Check the numbers in the script against the screen. Prices, holders and liquidity move.
 
----
+**0:00 · Title**
+- Title card.
+> When a new Solana token goes wrong, the warning signs were usually on-chain already. Who launched it, who funded them, and who bought first. Cliff finds those answers, and shows you the evidence.
 
-**0:00 · The problem (15 s)**
-> "Most Solana tokens die within a day. The data to see it coming is on-chain: who launched it, who funded them, who bought in the first slot. It's just scattered across a dozen tools. Cliff puts it in one place, and every claim links to the transaction behind it."
+**0:13 · Home**
+- Point at **Gaining traction**, **All new pools**, then **Smart money buying now**.
+> The home page is live. New pools stream in from the Coingecko API. The ones gaining traction are ranked by buyers in the past hour. And on the left, purchases by wallets with a proven record.
 
-**0:15 · Home (25 s)**
-- Point at **Gaining traction**. These pools launched in the last 6 h and have real buyers per hour. Show the chips: mint and freeze authority, top-10 share, the deployer record.
-- Point at **All new pools**, which shows every pool as it appears, then **Smart money buying now**.
-> "Smart money here isn't a list we typed in. A background crawl reads trending pools, follows profitable wallets into the other tokens they hold, and drops relayers that only pay fees for other people's swaps."
+**0:25 · Search**
+- Paste the mint into the search box and press Enter.
+> Let's check a real token. I paste its mint address, and Cliff opens an investigation.
 
-**0:40 · A fresh token (45 s)**
-- Click a token from Gaining traction.
-- Read the **verdict** line out loud, then the "Not covered" line under it.
-> "It tells you what it didn't check. That matters as much as what it found."
-- Scroll to **Deployer** and click **Scan deployer's past launches**. Show the progress, then the outcome bar (rugged, dead, alive, graduated) and the launches table.
-- If shown, point at the shared-funder box: "The same wallet funded these other deployers."
-- Show **Distribution** (raw vs. effective top-10), then click **Cluster holders by funding**.
+**0:32 · Verdict**
+- Point at the verdict, then scroll the inspector to **Not covered**.
+> The answer comes first. Critical risk: 208 of this deployer's 211 launches are dead or rugged. Cliff also lists what it has not checked, so a gap never looks like a pass.
 
-**1:25 · Canvas (50 s)**
-- Click **Investigate on canvas**.
-- Select the token node and expand **Holders**, then **Bundles**.
-- Select a bundled wallet and expand **Funding**. The path back to the funder appears.
-- Click a finding in the **Findings** rail. Its evidence lights up and everything else dims.
-- Click an edge. The inspector lists the signatures behind it.
-- Press play on the **timeline** to replay the launch slot by slot.
+**0:45 · Deployer record**
+- Open the dossier page and scroll to **Deployer**. Show the outcome bar and the launches table.
+> Here is that record. Cliff reads the deployer's Solana transaction history, finds every token it created, and uses Coingecko market data to see how each one ended. Rugged means the token died after its creator sold or moved at least half of what they held.
 
-**2:15 · Share and export (20 s)**
-- Click **Share** to copy the read-only link, then open it in a new tab: same graph, with "as of" shown, and nothing editable.
-- Open **Export** and choose **PNG image**.
+**1:00 · Exit cost and launch**
+- Click **Quote buy & sell**, then scroll to **Launch bundles & snipers**.
+> A price only matters if you can sell. So Cliff requests live Jupiter quotes, and shows what buying and selling would really cost at each size. Below that, the launch. Early buyers took over a third of the supply, and they hold none of it now.
 
-**2:35 · Methodology and close (25 s)**
-- Open **Methodology** from any finding's info icon.
-> "Every rule and threshold is published. Data by CoinGecko API, Helius for history, Alchemy for RPC, Jupiter for exit quotes. Keys stay on the server."
-- End on the home page.
+**1:15 · Canvas**
+- Click **Investigate on canvas**, hover the token and click **Launch bundles**.
+> Back to the graph. Every button adds one kind of connection, in its own color. I'll add the launch bundle.
+
+**1:24 · Proof**
+- Click wallet `3ans…7KFc`, then **Funding trail**. Click the link between it and the deployer.
+> These wallets bought within seconds of launch. Trades are teal, and funding is pink. Click a link, and you get the proof. This buyer's first money came from the deployer, and here is the transaction.
+
+**1:37 · Findings and sharing**
+- Open **Findings** and click "Launch-window buyers took…". Point at **Save**, **Share** and **Export**.
+> Open the findings, pick one, and Cliff lights up exactly the wallets behind it. You can save the investigation, share a read-only link, or export it.
+
+**1:47 · Smart Money Board**
+- Open the board and point at the rule under the title.
+> Smart money is discovered, not hand-picked. Cliff keeps reading Coingecko's top traders, token by token. A wallet qualifies after five tokens, with a win rate of at least fifty-five percent, and ten thousand dollars in realized profit.
+
+**2:03 · Methodology**
+- Open **Methodology** at Launch outcome.
+> And every rule and threshold is published in the app, so you can check our work.
+
+**2:09 · Close**
+- End card with the data sources.
+> Cliff. Built on the Coingecko API, and Solana's public transaction history. Paste a mint, and see for yourself.

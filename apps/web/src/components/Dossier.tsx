@@ -245,6 +245,7 @@ export function DeployerSection({ mint, onExpand, auto }: { mint: string; onExpa
                   <Stat label="Median lifespan" value={d.medianLifespanHours !== null ? `${d.medianLifespanHours.toFixed(0)}h` : '—'} sub="of dead/rugged" />
                 </div>
                 <OutcomeBar outcomes={d.outcomes} />
+                <CgAttribution price className="block" />
                 <SharedFunderNote d={d} />
                 {d.launches.length > 0 ? (
                   <div className="max-h-56 overflow-auto border border-line rounded-ctl">

@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Shell } from './components/Shell';
 import { HomePage } from './pages/HomePage';
 import { useConfig } from './lib/config';
@@ -26,30 +27,34 @@ export function App() {
   const loc = useLocation();
   if (loc.pathname.startsWith('/s/')) {
     return (
-      <Suspense fallback={null}>
-        <Routes>
-          <Route path="/s/:slug" element={<SharePage />} />
-        </Routes>
-      </Suspense>
+      <ErrorBoundary>
+        <Suspense fallback={null}>
+          <Routes>
+            <Route path="/s/:slug" element={<SharePage />} />
+          </Routes>
+        </Suspense>
+      </ErrorBoundary>
     );
   }
   return (
     <Shell>
-      <Suspense fallback={<div className="p-8 text-sm text-ink3">Loading…</div>}>
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/investigate" element={<WorkspacePage />} />
-          <Route path="/investigate/:id" element={<WorkspacePage />} />
-          <Route path="/token/:mint" element={<TokenPage />} />
-          <Route path="/wallet/:addr" element={<WalletPage />} />
-          <Route path="/tx/:sig" element={<TxPage />} />
-          <Route path="/smart-money" element={<SmartMoneyPage />} />
-          <Route path="/tokenized" element={<TokenizedPage />} />
-          <Route path="/saved" element={<SavedPage />} />
-          <Route path="/methodology" element={<MethodologyPage />} />
-          <Route path="*" element={<div className="p-8 text-ink2">Page not found.</div>} />
-        </Routes>
-      </Suspense>
+      <ErrorBoundary key={loc.pathname.split('/')[1]}>
+        <Suspense fallback={<div className="p-8 text-sm text-ink3">Loading…</div>}>
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/investigate" element={<WorkspacePage />} />
+            <Route path="/investigate/:id" element={<WorkspacePage />} />
+            <Route path="/token/:mint" element={<TokenPage />} />
+            <Route path="/wallet/:addr" element={<WalletPage />} />
+            <Route path="/tx/:sig" element={<TxPage />} />
+            <Route path="/smart-money" element={<SmartMoneyPage />} />
+            <Route path="/tokenized" element={<TokenizedPage />} />
+            <Route path="/saved" element={<SavedPage />} />
+            <Route path="/methodology" element={<MethodologyPage />} />
+            <Route path="*" element={<div className="p-8 text-ink2">Page not found.</div>} />
+          </Routes>
+        </Suspense>
+      </ErrorBoundary>
     </Shell>
   );
 }

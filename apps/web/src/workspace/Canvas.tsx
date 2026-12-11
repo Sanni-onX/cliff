@@ -133,6 +133,13 @@ export function Canvas({
         selectable: !isMore,
       });
     }
+    // Links between the same two nodes are drawn side by side; on top of each other only one could be seen or clicked.
+    const pairs = new Map<string, GEdge[]>();
+    for (const e of edgesOut) {
+      const k = [e.source, e.target].sort().join('|');
+      pairs.set(k, [...(pairs.get(k) ?? []), e]);
+    }
+    for (const list of pairs.values()) list.forEach((e, i) => (e.data!.lane = i - (list.length - 1) / 2));
     const now = Date.now();
     const nodesOut: Node[] = [...visible].map((id) => {
       const n = m.nodes[id]!;

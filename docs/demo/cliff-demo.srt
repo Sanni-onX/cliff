@@ -1,0 +1,204 @@
+1
+00:00:00,250 --> 00:00:02,383
+When a new Solana token goes wrong,
+
+2
+00:00:02,383 --> 00:00:05,194
+the warning signs were usually on-chain already.
+
+3
+00:00:05,194 --> 00:00:08,368
+Who launched it, who funded them, and who bought first.
+
+4
+00:00:08,368 --> 00:00:11,491
+Cliff finds those answers, and shows you the evidence.
+
+5
+00:00:13,417 --> 00:00:14,898
+The home page is live.
+
+6
+00:00:14,898 --> 00:00:17,492
+New pools stream in from the Coingecko API.
+
+7
+00:00:17,492 --> 00:00:19,344
+The ones gaining traction are
+
+8
+00:00:19,344 --> 00:00:21,461
+ranked by buyers in the past hour.
+
+9
+00:00:21,461 --> 00:00:24,901
+And on the left, purchases by wallets with a proven record.
+
+10
+00:00:26,100 --> 00:00:27,809
+Let's check a real token.
+
+11
+00:00:27,809 --> 00:00:31,390
+I paste its mint address, and Cliff opens an investigation.
+
+12
+00:00:32,605 --> 00:00:34,306
+The answer comes first.
+
+13
+00:00:34,306 --> 00:00:35,479
+Critical risk:
+
+14
+00:00:35,479 --> 00:00:39,056
+208 of this deployer's 211 launches are dead or rugged.
+
+15
+00:00:39,056 --> 00:00:41,812
+Cliff also lists what it has not checked,
+
+16
+00:00:41,812 --> 00:00:44,098
+so a gap never looks like a pass.
+
+17
+00:00:45,304 --> 00:00:46,597
+Here is that record.
+
+18
+00:00:46,597 --> 00:00:49,578
+Cliff reads the deployer's Solana transaction history,
+
+19
+00:00:49,578 --> 00:00:51,317
+finds every token it created,
+
+20
+00:00:51,317 --> 00:00:54,448
+and uses Coingecko market data to see how each one ended.
+
+21
+00:00:54,448 --> 00:00:56,386
+Rugged means the token died after
+
+22
+00:00:56,386 --> 00:00:59,567
+its creator sold or moved at least half of what they held.
+
+23
+00:01:00,381 --> 00:01:02,567
+A price only matters if you can sell.
+
+24
+00:01:02,567 --> 00:01:05,312
+So Cliff requests live Jupiter quotes, and shows
+
+25
+00:01:05,312 --> 00:01:08,412
+what buying and selling would really cost at each size.
+
+26
+00:01:08,412 --> 00:01:09,886
+Below that, the launch.
+
+27
+00:01:09,886 --> 00:01:12,478
+Early buyers took over a third of the supply,
+
+28
+00:01:12,478 --> 00:01:14,257
+and they hold none of it now.
+
+29
+00:01:15,464 --> 00:01:16,714
+Back to the graph.
+
+30
+00:01:16,714 --> 00:01:20,098
+Every button adds one kind of connection, in its own color.
+
+31
+00:01:20,098 --> 00:01:21,816
+I'll add the launch bundle.
+
+32
+00:01:24,427 --> 00:01:27,131
+These wallets bought within seconds of launch.
+
+33
+00:01:27,131 --> 00:01:29,366
+Trades are teal, and funding is pink.
+
+34
+00:01:29,366 --> 00:01:31,550
+Click a link, and you get the proof.
+
+35
+00:01:31,550 --> 00:01:34,357
+This buyer's first money came from the deployer,
+
+36
+00:01:34,357 --> 00:01:36,125
+and here is the transaction.
+
+37
+00:01:37,328 --> 00:01:39,135
+Open the findings, pick one,
+
+38
+00:01:39,135 --> 00:01:42,109
+and Cliff lights up exactly the wallets behind it.
+
+39
+00:01:42,109 --> 00:01:44,075
+You can save the investigation,
+
+40
+00:01:44,075 --> 00:01:46,359
+share a read-only link, or export it.
+
+41
+00:01:47,925 --> 00:01:50,627
+Smart money is discovered, not hand-picked.
+
+42
+00:01:50,627 --> 00:01:54,266
+Cliff keeps reading Coingecko's top traders, token by token.
+
+43
+00:01:54,266 --> 00:01:56,637
+A wallet qualifies after five tokens,
+
+44
+00:01:56,637 --> 00:01:59,559
+with a win rate of at least fifty-five percent,
+
+45
+00:01:59,559 --> 00:02:02,315
+and ten thousand dollars in realized profit.
+
+46
+00:02:04,037 --> 00:02:06,782
+And every rule and threshold is published in the app,
+
+47
+00:02:06,782 --> 00:02:08,271
+so you can check our work.
+
+48
+00:02:09,695 --> 00:02:10,405
+Cliff.
+
+49
+00:02:10,405 --> 00:02:12,355
+Built on the Coingecko API,
+
+50
+00:02:12,355 --> 00:02:15,073
+and Solana's public transaction history.
+
+51
+00:02:15,073 --> 00:02:17,496
+Paste a mint, and see for yourself.
+

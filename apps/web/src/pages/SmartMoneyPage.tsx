@@ -80,7 +80,7 @@ export function SmartMoneyPage() {
               )
             ) : null}
           </Section>
-          <Section title="Net positions (from top-trader lists)">
+          <Section title="Net positions" right={<CgAttribution />}>
             {q.data?.buying.length ? (
               <ul className="space-y-2">
                 {q.data.buying.map((b) => (

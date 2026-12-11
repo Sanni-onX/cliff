@@ -109,7 +109,7 @@ function NavDrawer({ open, onOpen, onClose }: { open: boolean; onOpen: () => voi
         </div>
         <div className="px-5 py-4 text-[11px] text-ink3 space-y-1">
           <CgAttribution />
-          <div>On-chain data via Helius &amp; Alchemy · Quotes via Jupiter</div>
+          <div>Transaction history via Helius · RPC via Alchemy · Quotes via Jupiter</div>
         </div>
       </nav>
     </>
@@ -153,7 +153,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <footer className="h-6 shrink-0 flex items-center gap-3 px-3 border-t border-line bg-s1 text-xs text-ink3 whitespace-nowrap overflow-hidden">
         <CgAttribution />
         <span className="hidden sm:inline">·</span>
-        <span className="hidden sm:inline truncate">On-chain data via Helius &amp; Alchemy · Quotes via Jupiter</span>
+        <span className="hidden sm:inline truncate">Transaction history via Helius · RPC via Alchemy · Quotes via Jupiter</span>
         <span className="ml-auto hidden md:inline">Not investment advice.</span>
       </footer>
       <OmniboxDialog />

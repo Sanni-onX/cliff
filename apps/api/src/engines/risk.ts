@@ -219,7 +219,7 @@ export function computeRisk(i: RiskInputs): RiskReport {
   if (p0?.txns24h) {
     const { buys, sells } = p0.txns24h;
     const total = buys + sells;
-    if (total < 10) add({ category: 'activity', severity: 'medium', title: `Only ${total} trades in 24h on the main pool`, detail: 'Low activity: price may be stale or easily moved.', source: 'coingecko', ruleId: 'risk.liquidity', evidenceNodeIds: [nodeId('pool', p0.address)] });
+    if (total < 10) add({ category: 'activity', severity: 'medium', title: `Only ${total} trade${total === 1 ? "" : "s"} in 24h on the main pool`, detail: 'Low activity: price may be stale or easily moved.', source: 'coingecko', ruleId: 'risk.liquidity', evidenceNodeIds: [nodeId('pool', p0.address)] });
     else add({ category: 'activity', severity: 'info', title: `${buys} buys / ${sells} sells in 24h on the main pool`, detail: `Volume ${fmtUsd(p0.volume24hUsd)}.`, source: 'coingecko', ruleId: 'risk.liquidity', evidenceNodeIds: [nodeId('pool', p0.address)] });
   }
   if (i.traders?.smartMoneyNetFlowUsd != null) {
@@ -256,7 +256,7 @@ export function computeRisk(i: RiskInputs): RiskReport {
     const E = T.execution;
     if (r1k && (r1k.buyImpactPct !== null || r1k.sellImpactPct !== null)) {
       const worst = Math.max(r1k.buyImpactPct ?? 0, r1k.sellImpactPct ?? 0);
-      add({ category: 'execution', severity: worst >= E.highImpactPct ? 'high' : worst >= E.mediumImpactPct ? 'medium' : 'info', title: i.execution.summary, detail: `At ${fmtUsd(r1k.sizeUsd)}: buy impact ${fmtPct(r1k.buyImpactPct, 2)}, sell impact ${fmtPct(r1k.sellImpactPct, 2)}.`, source: 'jupiter', ruleId: 'risk.execution', dataPoints: { max_size_under_1pct: i.execution.maxSizeUnder1Pct ?? 'none' } });
+      add({ category: 'execution', severity: worst >= E.highImpactPct ? 'high' : worst >= E.mediumImpactPct ? 'medium' : 'info', title: i.execution.summary.replace(/\.$/, ''), detail: `At ${fmtUsd(r1k.sizeUsd)}: buy impact ${fmtPct(r1k.buyImpactPct, 2)}, sell impact ${fmtPct(r1k.sellImpactPct, 2)}.`, source: 'jupiter', ruleId: 'risk.execution', dataPoints: { max_size_under_1pct: i.execution.maxSizeUnder1Pct ?? 'none' } });
     }
     if (i.execution.exitAsymmetry !== null && i.execution.exitAsymmetry >= E.asymmetryRatioHigh)
       add({ category: 'execution', severity: 'high', title: `Exit costs ${i.execution.exitAsymmetry.toFixed(1)}× more than entry`, detail: 'Selling suffers far more price impact than buying the same size.', source: 'jupiter', ruleId: 'risk.execution' });

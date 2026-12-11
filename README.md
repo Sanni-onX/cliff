@@ -4,9 +4,11 @@
 
 Built for the CoinGecko API × Superteam hackathon.
 
-> **Data by CoinGecko API.** Market, pool, holder and trader data come from [CoinGecko](https://www.coingecko.com/en/api), and the app credits it wherever that data appears.
+**[Watch the demo](docs/demo/cliff-demo.mp4)** (2 min 19 s, with captions) · [Setup](#setup) · [How Coingecko API is used](#how-coingecko-api-is-used) · [How Solana is used](#how-solana-is-used)
 
-![Home: tokens gaining traction, every new pool, and what smart money is buying](docs/screenshots/home.jpg)
+[Powered by Coingecko API](https://www.coingecko.com/en/api?utm_source=cliff&utm_medium=referral)
+
+![Investigation canvas: adding the launch bundle, then opening the transaction that links a buyer to the deployer](docs/screenshots/canvas.gif)
 
 ## What it does
 
@@ -21,9 +23,88 @@ Built for the CoinGecko API × Superteam hackathon.
 | **Smart Money Board** | Wallets ranked by realized PnL across every token Cliff has read, found by a background crawl rather than by user searches |
 | **Methodology** | Every rule and threshold the engines use, served from `/api/methodology` and linked from each finding |
 
-| Token dossier | Investigation canvas |
+**Home.** New pools with real buyers, and what smart money is buying.
+
+![Home page with Gaining traction, All new pools and Smart money buying now](docs/screenshots/home.jpg)
+
+**Token page.** The verdict comes first, followed by what was not checked.
+
+![Token page for sherk: 208 of the deployer's 211 launches are dead or rugged](docs/screenshots/token.jpg)
+
+**Smart Money Board.** What wallets with a proven record bought and sold in the last 24 hours.
+
+![Smart Money Board](docs/screenshots/smart-money.jpg)
+
+Market and on-chain data in these images: Coingecko API.
+
+## Setup
+
+You need Node 20.6 or newer (22 recommended) and your own API keys.
+
+1. Clone and install.
+
+   ```powershell
+   git clone https://github.com/Sanni-onX/cliff.git
+   cd cliff
+   npm install
+   ```
+
+2. Create your `.env` from the template. The template has no keys in it, and `.env` is gitignored.
+
+   ```powershell
+   copy .env.example .env
+   ```
+
+3. Fill in the keys.
+
+   | Variable | Where to get it | Needed |
+   | --- | --- | --- |
+   | `COINGECKO_API_KEY` | [coingecko.com/en/api](https://www.coingecko.com/en/api), Analyst plan or above (top holders, top traders and holders chart need it) | Yes |
+   | `HELIUS_API_KEY` | [dashboard.helius.dev](https://dashboard.helius.dev) | Yes |
+   | `ALCHEMY_SOLANA_RPC_URL` | [dashboard.alchemy.com](https://dashboard.alchemy.com), the full Solana mainnet URL | Yes |
+   | `JUPITER_API_KEY` | [developers.jup.ag/portal](https://developers.jup.ag/portal) | No, quotes are slower without it |
+
+   Every other variable has a working default. The database is a local SQLite file, created on first start.
+
+4. Start it.
+
+   ```powershell
+   npm run dev
+   ```
+
+   Open http://localhost:5173. The API runs on port 8787, and http://localhost:8787/api/health shows whether each provider answers. Features whose provider is missing turn off and say so.
+
+To run the production build, use `npm run build` and then `npm start`: the API serves the web app on `PORT`. For Docker, Railway, Render and Fly, see [docs/DEPLOY.md](docs/DEPLOY.md).
+
+The background crawl and the launch watcher spend Coingecko credits while the server runs. Set `SMART_MONEY_CRAWL=false` and `LAUNCH_WATCH_SECONDS=0` to turn them off.
+
+## How Coingecko API is used
+
+Coingecko is the source for every price, pool, trade, holder and trader on screen. All calls go through [`providers/coingecko.ts`](apps/api/src/providers/coingecko.ts) on the server.
+
+| In the app | Endpoints |
 | --- | --- |
-| ![Token dossier for BONK](docs/screenshots/token.jpg) | ![Investigation canvas](docs/screenshots/canvas.jpg) |
+| Gaining traction, All new pools | `/onchain/networks/solana/new_pools`, `/pools/multi/{addresses}` |
+| Token header, security, deployer address | `/tokens/{mint}`, `/tokens/{mint}/info` |
+| Chart, pools, trades, wash-trade check | `/tokens/{mint}/pools`, `/pools/{pool}/ohlcv/{timeframe}`, `/pools/{pool}/trades` |
+| Holder distribution and holders over time | `/tokens/{mint}/top_holders`, `/tokens/{mint}/holders_chart` |
+| Smart Money Board and live smart buys | `/tokens/{mint}/top_traders`, `/trending_pools`, `/pools`, `/pools/{pool}/trades` |
+| How each of a deployer's past launches ended | `/onchain/simple/networks/solana/token_price/{addresses}`, `/tokens/{mint}` |
+| Search and tokenized assets | `/onchain/search/pools`, `/coins/markets`, `/coins/categories/list`, `/coins/list`, `/simple/price` |
+
+Paths without a prefix sit under `/onchain/networks/solana`. Responses are validated with zod, cached and rate limited.
+
+## How Solana is used
+
+Coingecko says what a token is worth. Solana's transaction history says who is behind it. Cliff only reads the chain: it never asks for a wallet connection or a signature.
+
+- **Who launched it.** Helius `getTransactionsForAddress` reads a deployer's history oldest-first. Cliff finds each `initializeMint` / `initializeMint2` instruction, including ones called by pump.fun, Raydium LaunchLab and Meteora DBC, and then follows what the creator did with the tokens.
+- **Who funded them.** A wallet's first SOL transfer of 0.01 SOL or more is traced back hop by hop until it reaches an exchange or a busy hub.
+- **Who bought first.** Wallets whose token balance rose in the creation slot or the next few slots are grouped by slot, with the share they bought and what they still hold.
+- **What the issuer can still do.** Alchemy RPC `getAccountInfo` reads mint and freeze authority and Token-2022 extensions from the mint account. `getTransaction`, `getSignaturesForAddress`, `getTokenAccountsByOwner`, `getTokenSupply` and `getBalance` fill in the rest.
+- **What it costs to get out.** Live Jupiter quotes, buying and selling at several sizes. Quotes only: Cliff never sends a swap.
+
+Findings built from transactions link to them on Solscan.
 
 ## Principles
 
@@ -68,13 +149,6 @@ apps/api       Hono on Node: providers → engines → routes. Per-provider queu
 packages/core  Shared DTOs, graph types, risk grading, methodology rules and thresholds, formatting.
 ```
 
-Providers:
-
-- **CoinGecko Pro (on-chain DEX API)**: token info, pools, multi-pool stats, OHLCV, trades, top holders, top traders, holders chart, new and trending pools, simple token prices.
-- **Helius**: `getTransactionsForAddress`, read oldest-first, for launch detection, creator token flows and first funding.
-- **Alchemy Solana RPC**: mint and account reads, token accounts, signatures and transactions.
-- **Jupiter `/order`**: quotes only, for the buy/sell impact ladder.
-
 Verified endpoints and field notes: [docs/API_NOTES.md](docs/API_NOTES.md).
 
 ## How the main calls are made
@@ -82,7 +156,7 @@ Verified endpoints and field notes: [docs/API_NOTES.md](docs/API_NOTES.md).
 Thresholds live in [`packages/core/src/methodology.ts`](packages/core/src/methodology.ts). The in-app Methodology page has the full text.
 
 - **Launch detection**: the wallet paid the fee for a transaction that ran `initializeMint`/`initializeMint2`, top-level or via CPI. The top-level program names the platform (pump.fun, LaunchLab, Meteora DBC…).
-- **Launch outcome**: *dead* means no volume and no tradeable liquidity. *Rugged* means dead and the creator sold or moved out at least half of what it held. *Graduated* means it left its bonding curve. If CoinGecko has no data, the outcome is *unknown*.
+- **Launch outcome**: *dead* means no volume and no tradeable liquidity. *Rugged* means dead and the creator sold or moved out at least half of what it held. *Graduated* means it left its bonding curve. If Coingecko has no data, the outcome is *unknown*.
 - **Shared funders**: each deployer's first funder is compared with those of every other deployer Cliff has scanned. Exchanges and hubs are excluded.
 - **Funding and siblings**: a wallet's first inbound transfer of at least 0.01 SOL, traced hop by hop until it reaches a known hub. Siblings are wallets the same funder paid around the same time, with confidence scored from timing and amount.
 - **Holder clusters**: union-find over shared funders and holder-funds-holder links. *Effective top-10* counts each cluster as one holder.
@@ -90,25 +164,6 @@ Thresholds live in [`packages/core/src/methodology.ts`](packages/core/src/method
 - **Wash trading**: wallets that bought and sold nearly the same dollar amount in the recent trade sample. Their share of volume is graded.
 - **Smart money**: realized PnL, win rate and breadth across at least 5 tokens. A background crawl reads trending and top pools, follows promising wallets into the other tokens they hold, and excludes relayers and gas stations that only pay fees for other people's swaps.
 - **Risk and verdict**: the worst finding in each category wins. A category with no inputs is *unknown*, never *safe*. The verdict leads with the largest concrete risk and names what was not checked.
-
-## Run it
-
-Requires Node 20.6+ (Node 22 recommended).
-
-```powershell
-npm install
-copy .env.example .env   # then fill in the keys
-npm run dev              # api on :8787, web on :5173
-```
-
-Production (or see [docs/DEPLOY.md](docs/DEPLOY.md) for Docker, Railway, Render and Fly):
-
-```powershell
-npm run build
-npm start                # the API serves apps/web/dist on PORT
-```
-
-Required keys: `COINGECKO_API_KEY` (Analyst plan or above), `HELIUS_API_KEY`, `ALCHEMY_SOLANA_RPC_URL`. `JUPITER_API_KEY` is optional. Features whose provider is missing turn off and say so. `/api/health` reports which providers are configured.
 
 ## Tests
 
@@ -120,8 +175,9 @@ There are 41 tests in `apps/api/test`. They cover launch detection, outcome and 
 
 ## Demo
 
-A 3-minute walkthrough script is in [docs/DEMO.md](docs/DEMO.md).
+- [Video](docs/demo/cliff-demo.mp4) (2 min 19 s) and its [subtitles](docs/demo/cliff-demo.srt). Everything in it was recorded from the running app on live data.
+- [Script and shot list](docs/DEMO.md), to record it again or present it live.
 
 ## Attribution
 
-Market and on-chain DEX data: **Data by CoinGecko API**. Transaction history: Helius. RPC: Alchemy. Quotes: Jupiter. Not investment advice.
+Market and on-chain DEX data: [Powered by Coingecko API](https://www.coingecko.com/en/api?utm_source=cliff&utm_medium=referral). The app shows this credit, linked, next to the data itself, and PNG, SVG and JSON exports carry it too, following the [attribution guide](https://brand.coingecko.com/resources/attribution-guide). Transaction history: Helius. RPC: Alchemy. Quotes: Jupiter. These companies do not endorse Cliff. Not investment advice.

@@ -15,7 +15,7 @@ export const EDGE_COLOR: Record<EdgeKind, string> = {
   MEMBER_OF: 'var(--cluster)',
 };
 
-export type GEdgeData = { edge: GraphEdge; dimmed: boolean; highlighted: boolean; animate: boolean; [k: string]: unknown };
+export type GEdgeData = { edge: GraphEdge; dimmed: boolean; highlighted: boolean; animate: boolean; lane?: number; [k: string]: unknown };
 export type GEdge = Edge<GEdgeData>;
 
 function widthFor(e: GraphEdge): number {
@@ -34,10 +34,14 @@ function amountText(e: GraphEdge): string | null {
   return `${a.value.toLocaleString(undefined, { maximumFractionDigits: 2 })} tok`;
 }
 
+/** Vertical gap between parallel links, equal to the clickable width so each one can be picked. */
+const LANE_GAP = 14;
+
 export const EvidenceEdge = memo((p: EdgeProps<GEdge>) => {
   const [hover, setHover] = useState(false);
   const e = p.data!.edge;
-  const [path, lx, ly] = getBezierPath(p);
+  const shift = (p.data!.lane ?? 0) * LANE_GAP;
+  const [path, lx, ly] = getBezierPath({ ...p, sourceY: p.sourceY + shift, targetY: p.targetY + shift });
   const inferred = INFERRED_EDGE_KINDS.has(e.kind) || e.evidence.some((x) => x.confidence < 1);
   const color = p.selected || p.data!.highlighted ? 'var(--accent)' : EDGE_COLOR[e.kind];
   const conf = edgeConfidence(e);

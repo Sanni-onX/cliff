@@ -55,7 +55,10 @@ function Traction() {
         <h2 className="text-sm font-semibold whitespace-nowrap">
           Gaining traction <span className="text-xs font-normal text-ink3">· launched in the last {q.data?.windowHours ?? 6} h</span>
         </h2>
-        <Link to="/methodology#feed.traction" className="text-xs text-ink3 hover:text-accent shrink-0">Rule</Link>
+        <span className="flex items-baseline gap-3 shrink-0">
+          <Link to="/methodology#feed.traction" className="text-xs text-ink3 hover:text-accent">Rule</Link>
+          <CgAttribution />
+        </span>
       </header>
       {q.isLoading ? (
         <div className="p-4 space-y-2">{Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-10" />)}</div>
@@ -185,6 +188,7 @@ function SmartBuysLive() {
           </li>
         ))}
       </ul>
+      <CgAttribution className="block mt-1.5" />
     </section>
   );
 }

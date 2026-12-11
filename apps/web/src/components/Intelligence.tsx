@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { fmtAge, fmtPct, fmtUsd, THRESHOLDS, type InsiderGroup, type InsidersResponse, type SmartFlowResponse, type SmartFlowRow, type TokenVerdict, type VerdictPoint } from '@cliff/core';
 import { api } from '../lib/api';
-import { Address, ErrorState, riskColor, Section, Skeleton } from './ui';
+import { Address, CgAttribution, ErrorState, riskColor, Section, Skeleton } from './ui';
 import { Icon } from './Icon';
 
 // Verdict and insiders share the risk query's key prefix, so finishing a scan (which invalidates
@@ -247,7 +247,10 @@ export function SmartFlowSection() {
       {q.isLoading ? <Skeleton className="h-40" /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : null}
       {r ? (
         r.rows.length ? (
-          <SmartFlowList rows={r.rows} />
+          <>
+            <SmartFlowList rows={r.rows} />
+            <CgAttribution className="block mt-2" />
+          </>
         ) : (
           <p className="text-sm text-ink3">No smart-money trades seen in the watched pools in the last {r.windowHours} h. {r.notes?.join(' ')}</p>
         )

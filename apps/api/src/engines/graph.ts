@@ -125,7 +125,8 @@ export function patchFromFunding(hops: FundingHop[]): GraphPatch {
   const edges: GraphEdge[] = [];
   for (const h of hops) {
     if (!h.funder) continue;
-    const fn = walletNode(h.funder, { meta: { stopReason: h.stopReason }, label: h.funderLabel ?? undefined });
+    // "High-activity hub" is an observation, shown as a chip below. Used as the title it would rename a deployer already on the canvas.
+    const fn = walletNode(h.funder, { meta: { stopReason: h.stopReason }, label: h.stopReason === 'hub' ? undefined : (h.funderLabel ?? undefined) });
     if (h.stopReason === 'hub' && fn.kind === 'wallet') {
       fn.labels.push({ id: 'hub', text: 'High-activity hub', ruleId: 'funding.first', confidence: 0.8, evidence: [ev({ signatures: [], source: 'helius', confidence: 0.8, explanation: '≥1000 signatures in its most recent history page; tracing stops here' })] });
     }

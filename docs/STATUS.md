@@ -1,6 +1,6 @@
 # Cliff: build status against the master spec
 
-Snapshot as of 2026-12-08. Legend:
+Snapshot as of 2026-12-11. Legend:
 
 - ✅ **Built and verified on live data**
 - 🟡 **Built, not yet verified live**, or only partly built
@@ -37,7 +37,7 @@ Snapshot as of 2026-12-08. Legend:
 | Dossier: header, GT score ring + breakdown, verdict strip, security, deployer card, distribution, smart money, chart with markers, execution, pools, trades | ✅ | Tested live on BONK and a new pump.fun token |
 | Asset-class detection (tokenized vs crypto), class-aware wording | 🟡 | Built; no tokenized-stock dossier opened yet |
 | Holders-over-time chart (`holders_chart`) | ✅ | 7d / 30d / all-time chart in the Distribution section. Live on BONK: 1,015,295 holders, −1.1% over 30 days |
-| "Data by CoinGecko API" attribution | ✅ | |
+| Coingecko attribution | ✅ | "Powered by Coingecko API" or "Price data by Coingecko", linked, beside every section that shows its data, plus the footer and PNG/SVG/JSON exports. Wording follows the official attribution guide |
 
 ## Phase 4 — Graph and canvas
 | Item | Status | Notes |
@@ -109,8 +109,8 @@ Snapshot as of 2026-12-08. Legend:
 | Tablet inspector as a sheet; "desktop only" message for the workspace on mobile | ✅ | Below 1024 px the inspector starts hidden and opens over the canvas when something is selected. Phones get a view-only canvas with a notice, a scrolling toolbar and no minimap |
 | Accessibility pass (WCAG AA, keyboard navigation audit) | 🟡 | Automated sweep of every page at 375 px: no unnamed buttons or links, no unlabeled inputs, no images without alt, no horizontal overflow. Icon-only toolbar buttons labeled. No screen-reader or contrast audit yet |
 | Performance pass | 🟡 | Code-split: the home page loads about 117 KB gzipped (it was about 700 KB). No Lighthouse run yet |
-| README | ✅ | Screenshots, architecture diagram and methodology summary |
-| Demo video script and video | 🟡 | Script in `docs/DEMO.md`; the video still needs recording |
+| README | ✅ | Setup steps, how Coingecko API and Solana are used, three screenshots and a GIF, architecture diagram and methodology summary |
+| Demo video script and video | ✅ | `docs/demo/cliff-demo.mp4`, 2 min 19 s; script in `docs/DEMO.md` |
 | Deployed public URL | 🟡 | Dockerfile, rate limits, same-origin CORS and `docs/DEPLOY.md` are ready; not deployed yet |
 
 ## Quality bar
