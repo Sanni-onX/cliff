@@ -1,11 +1,14 @@
 import { NodeToolbar, Position } from '@xyflow/react';
-import type { BaseNode, ExpandAction } from '@cliff/core';
+import type { BaseNode, EdgeKind, ExpandAction } from '@cliff/core';
 import { Icon } from '../components/Icon';
+import { EDGE_COLOR } from './edges';
 import { expansionKey, useWorkspace } from './store';
 
 interface Toggle {
   action: ExpandAction;
   label: string;
+  /** The link this adds to the canvas; the button takes that link's color. */
+  edge: EdgeKind;
   /** What the nodes are called, for the remove tooltip: "Remove 20 holders". */
   noun: string;
   params?: Record<string, unknown>;
@@ -15,23 +18,23 @@ interface Toggle {
 /** Short labels: these sit on the canvas next to the node, so the verb is implied by the toggle. */
 const TOGGLES: Partial<Record<BaseNode['kind'], Toggle[]>> = {
   token: [
-    { action: 'token.deployer', label: 'Deployer', noun: 'deployer nodes' },
-    { action: 'token.holders', label: 'Top holders', noun: 'holders' },
-    { action: 'token.holders', label: 'Holder clusters', noun: 'cluster nodes', params: { clustered: true }, slow: true },
-    { action: 'token.traders', label: 'Top traders', noun: 'traders' },
-    { action: 'token.pools', label: 'Pools', noun: 'pools' },
-    { action: 'token.bundles', label: 'Launch bundles', noun: 'bundle wallets', slow: true },
+    { action: 'token.deployer', label: 'Deployer', edge: 'DEPLOYED', noun: 'deployer nodes' },
+    { action: 'token.holders', label: 'Top holders', edge: 'HOLDS', noun: 'holders' },
+    { action: 'token.holders', label: 'Holder clusters', edge: 'MEMBER_OF', noun: 'cluster nodes', params: { clustered: true }, slow: true },
+    { action: 'token.traders', label: 'Top traders', edge: 'TRADED', noun: 'traders' },
+    { action: 'token.pools', label: 'Pools', edge: 'POOL_OF', noun: 'pools' },
+    { action: 'token.bundles', label: 'Launch bundles', edge: 'SAME_SLOT_BUY', noun: 'bundle wallets', slow: true },
   ],
   wallet: [
-    { action: 'wallet.funding', label: 'Funding trail', noun: 'funders', slow: true },
-    { action: 'wallet.siblings', label: 'Siblings', noun: 'sibling wallets', slow: true },
-    { action: 'wallet.launches', label: 'Launches', noun: 'launched tokens', slow: true },
-    { action: 'wallet.tokens', label: 'Holdings', noun: 'tokens' },
-    { action: 'wallet.counterparties', label: 'Counterparties', noun: 'counterparties' },
+    { action: 'wallet.funding', label: 'Funding trail', edge: 'FUNDED', noun: 'funders', slow: true },
+    { action: 'wallet.siblings', label: 'Siblings', edge: 'SIBLING', noun: 'sibling wallets', slow: true },
+    { action: 'wallet.launches', label: 'Launches', edge: 'DEPLOYED', noun: 'launched tokens', slow: true },
+    { action: 'wallet.tokens', label: 'Holdings', edge: 'HOLDS', noun: 'tokens' },
+    { action: 'wallet.counterparties', label: 'Counterparties', edge: 'TRANSFERRED', noun: 'counterparties' },
   ],
-  entity: [{ action: 'wallet.counterparties', label: 'Counterparties', noun: 'counterparties' }],
-  transaction: [{ action: 'tx.participants', label: 'Participants', noun: 'participants' }],
-  cluster: [{ action: 'cluster.expand', label: 'Members', noun: 'members' }],
+  entity: [{ action: 'wallet.counterparties', label: 'Counterparties', edge: 'TRANSFERRED', noun: 'counterparties' }],
+  transaction: [{ action: 'tx.participants', label: 'Participants', edge: 'TRANSFERRED', noun: 'participants' }],
+  cluster: [{ action: 'cluster.expand', label: 'Members', edge: 'MEMBER_OF', noun: 'members' }],
 };
 
 /**
@@ -74,6 +77,7 @@ export function NodeActions({
           const count = rec ? rec.nodes.filter((id) => nodes[id]).length : 0;
           const on = !!rec;
           const busy = !!running[key];
+          const color = EDGE_COLOR[t.edge];
           return (
             <button
               key={key}
@@ -86,9 +90,12 @@ export function NodeActions({
                 const removed = collapse(key);
                 toast({ text: removed ? `Removed ${removed} ${t.noun}` : `${t.label} cleared`, tone: 'info' });
               }}
-              className={`inline-flex items-center gap-1.5 h-7 px-3 rounded-full text-xs transition-colors ${on ? 'bg-accent-dim text-accent' : 'text-ink2 hover:text-ink1 hover:bg-s3'} disabled:opacity-60`}
+              // Off: grey text with the link color on the icon, so each button says what it will draw.
+              // On: tinted in that link color, matching the edges it added.
+              style={on ? { color, background: `color-mix(in srgb, ${color} 16%, transparent)`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${color} 45%, transparent)` } : undefined}
+              className={`inline-flex items-center gap-1.5 h-7 px-3 rounded-full text-xs transition-colors ${on ? '' : 'text-ink2 hover:text-ink1 hover:bg-s3'} disabled:opacity-60`}
             >
-              {busy ? <span className="h-3 w-3 rounded-full border-2 border-accent border-t-transparent animate-spin" aria-hidden /> : <Icon name={on ? 'check' : 'expand'} size={12} />}
+              {busy ? <span className="h-3 w-3 rounded-full border-2 border-t-transparent animate-spin" style={{ borderColor: color, borderTopColor: 'transparent' }} aria-hidden /> : <span style={{ color }} className="inline-flex"><Icon name={on ? 'check' : 'expand'} size={12} /></span>}
               {t.label}
               {on && count ? <span className="mono text-[11px] opacity-80">{count}</span> : null}
             </button>

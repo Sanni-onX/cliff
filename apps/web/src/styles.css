@@ -21,6 +21,9 @@
   --entity: #e0af68;
   --program: #8b93a5;
   --cluster: #bb9af7;
+  /* Link colors that used to be grey: SOL funding and plain transfers. */
+  --funded: #f472b6;
+  --transfer: #38bdf8;
 
   --risk-low: #3fb950;
   --risk-medium: #d29922;

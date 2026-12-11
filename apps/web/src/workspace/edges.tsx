@@ -4,8 +4,8 @@ import { edgeConfidence, INFERRED_EDGE_KINDS, type EdgeKind, type GraphEdge } fr
 
 export const EDGE_COLOR: Record<EdgeKind, string> = {
   DEPLOYED: 'var(--entity)',
-  FUNDED: 'var(--ink-2)',
-  TRANSFERRED: 'var(--ink-3)',
+  FUNDED: 'var(--funded)',
+  TRANSFERRED: 'var(--transfer)',
   HOLDS: 'var(--token)',
   TRADED: 'var(--accent)',
   SAME_SLOT_BUY: 'var(--risk-high)',
