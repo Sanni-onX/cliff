@@ -193,45 +193,119 @@ export function InsidersSection({ mint }: { mint: string }) {
 }
 
 /** Tokens smart-money wallets traded in the window, most distinct buyers first. */
-export function SmartFlowList({ rows, limit, compact }: { rows: SmartFlowRow[]; limit?: number; compact?: boolean }) {
+const signed = (v: number) => (Math.abs(v) < 0.5 ? '$0' : `${v > 0 ? '+' : '−'}${fmtUsd(Math.abs(v))}`);
+const flowColor = (v: number) => (Math.abs(v) < 0.5 ? 'var(--ink-3)' : v > 0 ? 'var(--flow-in)' : 'var(--flow-out)');
+const trades = (n: number, word: string) => (n ? `${n} ${word}${n === 1 ? '' : 's'}` : '');
+
+/** Tokens smart wallets traded, one row each; opening a row lists each wallet once with its totals. */
+export function SmartFlowList({ rows, limit }: { rows: SmartFlowRow[]; limit?: number }) {
   const [open, setOpen] = useState<string | null>(null);
   const conv = THRESHOLDS.smartFlow.convergenceWallets;
   return (
-    <ul className="divide-y divide-line">
-      {rows.slice(0, limit ?? rows.length).map((r) => (
-        <li key={r.mint} className="py-2">
-          <div className="flex items-center gap-3">
-            <Link to={`/investigate?seed=token:${r.mint}`} className="mono text-sm text-ink1 hover:text-accent w-20 truncate shrink-0">
-              {r.symbol ?? r.mint.slice(0, 6)}
-            </Link>
-            <span className="text-sm text-ink2 flex-1 min-w-0 truncate">
-              {r.buyers ? `${r.buyers} bought ${fmtUsd(r.buyUsd)}` : 'no buys'}
-              {r.sellers ? ` · ${r.sellers} sold ${fmtUsd(r.sellUsd)}` : ''}
-            </span>
-            {r.buyers >= conv ? <span className="chip border-[var(--smart)] text-[var(--smart)] shrink-0">{r.buyers} wallets</span> : null}
-            <span className="mono text-xs text-ink3 shrink-0 w-12 text-right">{fmtAge(r.lastAt)}</span>
-            {!compact ? (
-              <button className="btn-ghost h-6 px-1 shrink-0" onClick={() => setOpen(open === r.mint ? null : r.mint)} aria-label="Show trades" aria-expanded={open === r.mint}>
-                <Icon name={open === r.mint ? 'chevronDown' : 'chevron'} size={12} />
-              </button>
-            ) : null}
-          </div>
-          {open === r.mint ? (
-            <ul className="mt-2 ml-[5.75rem] space-y-1 text-xs">
-              {r.trades.map((t) => (
-                <li key={t.signature + t.wallet} className="flex items-center gap-3">
-                  <span style={{ color: t.kind === 'buy' ? 'var(--flow-in)' : 'var(--flow-out)' }} className="w-7">{t.kind}</span>
-                  <Address address={t.wallet} to={`/wallet/${t.wallet}`} />
-                  <span className="mono text-ink2">{fmtUsd(t.volumeUsd)}</span>
-                  <Address address={t.signature} kind="tx" to={`/tx/${t.signature}`} />
-                  <span className="mono text-ink3 ml-auto">{fmtAge(t.timestamp)} ago</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </li>
-      ))}
-    </ul>
+    <div className="overflow-x-auto">
+      <table className="table-dense w-full">
+        <thead>
+          <tr>
+            <th>Token</th>
+            <th>Smart wallets</th>
+            <th className="!text-right">They bought</th>
+            <th className="!text-right">They sold</th>
+            <th className="!text-right" title="Bought minus sold. Positive means smart wallets put more money in than they took out.">Net</th>
+            <th className="!text-right">Last trade</th>
+            <th aria-label="Details" />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, limit ?? rows.length).map((r) => {
+            const isOpen = open === r.mint;
+            const n = r.wallets.length;
+            return [
+              <tr key={r.mint} className="cursor-pointer" onClick={() => setOpen(isOpen ? null : r.mint)}>
+                <td>
+                  <Link to={`/token/${r.mint}`} onClick={(e) => e.stopPropagation()} className="mono text-ink1 hover:text-accent">
+                    {r.symbol ?? r.mint.slice(0, 6)}
+                  </Link>
+                </td>
+                <td className="text-ink2 whitespace-nowrap">
+                  {n} {n === 1 ? 'wallet' : 'wallets'}
+                  <span className="text-ink3">
+                    {' · '}
+                    {r.buyers} buying{r.sellers ? `, ${r.sellers} selling` : ''}
+                  </span>
+                  {r.buyers >= conv ? <span className="chip ml-2 border-[var(--smart)] text-[var(--smart)]" title={`${conv} or more smart wallets bought this token`}>several buying</span> : null}
+                </td>
+                <td className="mono text-right">{r.buyUsd ? fmtUsd(r.buyUsd) : '—'}</td>
+                <td className="mono text-right">{r.sellUsd ? fmtUsd(r.sellUsd) : '—'}</td>
+                <td className="mono text-right" style={{ color: flowColor(r.netUsd) }}>{signed(r.netUsd)}</td>
+                <td className="mono text-right text-ink3 whitespace-nowrap">{fmtAge(r.lastAt)} ago</td>
+                <td className="w-6">
+                  <button className="btn-ghost h-6 px-1" onClick={(e) => (e.stopPropagation(), setOpen(isOpen ? null : r.mint))} aria-label={`${isOpen ? 'Hide' : 'Show'} wallets that traded ${r.symbol ?? 'this token'}`} aria-expanded={isOpen}>
+                    <Icon name={isOpen ? 'chevronDown' : 'chevron'} size={12} />
+                  </button>
+                </td>
+              </tr>,
+              isOpen ? (
+                <tr key={r.mint + ':open'}>
+                  <td colSpan={7} className="bg-s2 !py-2">
+                    <FlowWallets row={r} />
+                  </td>
+                </tr>
+              ) : null,
+            ];
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function FlowWallets({ row }: { row: SmartFlowRow }) {
+  return (
+    <div>
+      <p className="text-xs text-ink3 mb-1.5">
+        Each smart wallet that traded {row.symbol ?? 'this token'} in the window, once, with all its trades added up.
+      </p>
+      <table className="table-dense w-full text-xs">
+        <thead>
+          <tr>
+            <th>Wallet</th>
+            <th>Its record</th>
+            <th className="!text-right">Bought</th>
+            <th className="!text-right">Sold</th>
+            <th className="!text-right">Net</th>
+            <th className="!text-right">Latest trade</th>
+          </tr>
+        </thead>
+        <tbody>
+          {row.wallets.map((w) => (
+            <tr key={w.wallet}>
+              <td>
+                <Address address={w.wallet} to={`/wallet/${w.wallet}`} />
+              </td>
+              <td className="text-ink2 whitespace-nowrap">
+                {w.realizedPnlUsd !== null ? `${fmtUsd(w.realizedPnlUsd)} profit` : '—'}
+                {w.winRate !== null ? ` · ${fmtPct(w.winRate * 100, 0)} wins` : ''}
+                {w.tokensTraded ? ` · ${w.tokensTraded} tokens` : ''}
+              </td>
+              <td className="mono text-right">
+                {w.buys ? fmtUsd(w.buyUsd) : '—'}
+                <span className="text-ink3 font-sans"> {trades(w.buys, 'buy')}</span>
+              </td>
+              <td className="mono text-right">
+                {w.sells ? fmtUsd(w.sellUsd) : '—'}
+                <span className="text-ink3 font-sans"> {trades(w.sells, 'sell')}</span>
+              </td>
+              <td className="mono text-right" style={{ color: flowColor(w.buyUsd - w.sellUsd) }}>{signed(w.buyUsd - w.sellUsd)}</td>
+              <td className="text-right whitespace-nowrap">
+                <Link to={`/tx/${w.lastSignature}`} className="mono text-ink2 hover:text-accent">
+                  {fmtAge(w.lastAt)} ago
+                </Link>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -240,7 +314,7 @@ export function SmartFlowSection() {
   const r = q.data;
   return (
     <Section
-      title={`Bought by smart money · last ${THRESHOLDS.smartFlow.windowHours} h`}
+      title={`What smart money traded · last ${THRESHOLDS.smartFlow.windowHours} h`}
       help="smart.flow"
       right={r ? <span className="text-xs text-ink3">{r.smartWallets} smart wallets{r.lastPollAt ? ` · ${r.poolsWatched} pools watched` : ""}{r.lastPollAt ? ` · checked ${fmtAge(r.lastPollAt / 1000)} ago` : ''}</span> : null}
     >
@@ -248,6 +322,9 @@ export function SmartFlowSection() {
       {r ? (
         r.rows.length ? (
           <>
+            <p className="text-xs text-ink3 mb-2">
+              Tokens that smart-money wallets traded in the last {r.windowHours} hours. Amounts are dollar totals of all their trades in that token. Click a row to see each wallet.
+            </p>
             <SmartFlowList rows={r.rows} />
             <CgAttribution className="block mt-2" />
           </>

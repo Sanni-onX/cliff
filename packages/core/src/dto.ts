@@ -458,6 +458,21 @@ export interface SmartFlowRow {
   firstAt: number;
   lastAt: number;
   trades: SmartTrade[];
+  /** One entry per wallet with its totals in this token, most recently active first. */
+  wallets: SmartFlowWallet[];
+}
+export interface SmartFlowWallet {
+  wallet: string;
+  buys: number;
+  sells: number;
+  buyUsd: number;
+  sellUsd: number;
+  lastAt: number;
+  lastSignature: string;
+  /** The wallet's record across every token Cliff has read; null when not loaded. */
+  realizedPnlUsd: number | null;
+  winRate: number | null;
+  tokensTraded: number | null;
 }
 export interface SmartFlowResponse extends Degradable {
   windowHours: number;

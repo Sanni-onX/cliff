@@ -25,7 +25,7 @@ export function SmartMoneyPage() {
           <div className="flex-1 min-w-[260px]">
             <h1 className="text-lg font-semibold">Smart Money Board</h1>
             <p className="text-sm text-ink2">
-              Wallets ranked by realized PnL across every token Cliff has analyzed plus a background crawl of trending Solana tokens. Smart money needs ≥{S.minTokensTraded} tokens, ≥{Math.round(S.minWinRate * 100)}% win rate and ≥{fmtUsd(S.minRealizedPnlUsd)} realized. <Link to="/methodology#label.smart_money" className="text-accent">Method</Link>
+              Wallets with a proven trading record, found by reading the top traders of Solana tokens. A wallet counts as smart money after trading at least {S.minTokensTraded} tokens with a win rate of {Math.round(S.minWinRate * 100)}% or more and {fmtUsd(S.minRealizedPnlUsd)} or more in profit already taken. <Link to="/methodology#label.smart_money" className="text-accent">How this is worked out</Link>
             </p>
           </div>
           <Stat label="Tracked wallets" value={q.data?.trackedWallets ?? '—'} />
@@ -40,7 +40,8 @@ export function SmartMoneyPage() {
         </div>
         <SmartFlowSection />
         <div className="grid lg:grid-cols-[1fr_320px] gap-3 items-start">
-          <Section title="Wallets" right={<CgAttribution />}>
+          <Section title="Wallets by profit taken" right={<CgAttribution />}>
+            <p className="text-xs text-ink3 mb-2">Profit is what each wallet made on tokens it sold, across every token Cliff has read. Win rate is the share of those tokens it sold at a profit.</p>
             {q.isLoading ? <Skeleton className="h-80" /> : q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : null}
             {q.data ? (
               q.data.wallets.length === 0 ? (
@@ -52,10 +53,10 @@ export function SmartMoneyPage() {
                       <tr>
                         <th>#</th>
                         <th>Wallet</th>
-                        <th className="text-right">Realized PnL</th>
-                        <th className="text-right">Win rate</th>
-                        <th className="text-right">Tokens</th>
-                        <th className="text-right">Last seen</th>
+                        <th className="!text-right">Profit taken</th>
+                        <th className="!text-right">Win rate</th>
+                        <th className="!text-right">Tokens traded</th>
+                        <th className="!text-right">Last active</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -71,7 +72,7 @@ export function SmartMoneyPage() {
                           <td className="mono text-right" style={{ color: w.realizedPnlUsd >= 0 ? 'var(--risk-low)' : 'var(--risk-critical)' }}>{fmtUsd(w.realizedPnlUsd)}</td>
                           <td className="mono text-right">{fmtPct(w.winRate * 100, 0)}</td>
                           <td className="mono text-right">{w.tokensTraded}</td>
-                          <td className="mono text-right text-ink2">{w.lastActive ? fmtAge(w.lastActive / 1000) : '—'}</td>
+                          <td className="mono text-right text-ink2">{w.lastActive ? `${fmtAge(w.lastActive / 1000)} ago` : '—'}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -80,7 +81,8 @@ export function SmartMoneyPage() {
               )
             ) : null}
           </Section>
-          <Section title="Net positions" right={<CgAttribution />}>
+          <Section title="Smart money is net in" right={<CgAttribution />}>
+            <p className="text-xs text-ink3 mb-2">Tokens where smart wallets have spent more than they have sold so far.</p>
             {q.data?.buying.length ? (
               <ul className="space-y-2">
                 {q.data.buying.map((b) => (
@@ -89,7 +91,7 @@ export function SmartMoneyPage() {
                       {b.symbol ?? b.mint.slice(0, 6)}
                     </Link>
                     <span className="mono text-xs text-ink2">
-                      {b.wallets} wallets · net {fmtUsd(b.balanceUsdProxy)}
+                      {b.wallets} {b.wallets === 1 ? 'wallet' : 'wallets'} · {fmtUsd(b.balanceUsdProxy)} in
                     </span>
                   </li>
                 ))}

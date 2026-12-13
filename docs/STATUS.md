@@ -110,7 +110,7 @@ Snapshot as of 2026-12-11. Legend:
 | Accessibility pass (WCAG AA, keyboard navigation audit) | 🟡 | Automated sweep of every page at 375 px: no unnamed buttons or links, no unlabeled inputs, no images without alt, no horizontal overflow. Icon-only toolbar buttons labeled. No screen-reader or contrast audit yet |
 | Performance pass | 🟡 | Code-split: the home page loads about 117 KB gzipped (it was about 700 KB). No Lighthouse run yet |
 | README | ✅ | Setup steps, how Coingecko API and Solana are used, three screenshots and a GIF, architecture diagram and methodology summary |
-| Demo video script and video | ✅ | `docs/demo/cliff-demo.mp4`, 2 min 19 s; script in `docs/DEMO.md` |
+| Demo video script and video | ✅ | `docs/demo/cliff-demo.mp4`, 2 min 23 s; script in `docs/DEMO.md` |
 | Deployed public URL | 🟡 | Dockerfile, rate limits, same-origin CORS and `docs/DEPLOY.md` are ready; not deployed yet |
 
 ## Quality bar

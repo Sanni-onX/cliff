@@ -4,7 +4,7 @@
 
 Built for the CoinGecko API × Superteam hackathon.
 
-**[Watch the demo](docs/demo/cliff-demo.mp4)** (2 min 19 s, with captions) · [Setup](#setup) · [How Coingecko API is used](#how-coingecko-api-is-used) · [How Solana is used](#how-solana-is-used)
+**[Watch the demo](docs/demo/cliff-demo.mp4)** (2 min 23 s, with captions) · [Setup](#setup) · [How Coingecko API is used](#how-coingecko-api-is-used) · [How Solana is used](#how-solana-is-used)
 
 [Powered by Coingecko API](https://www.coingecko.com/en/api?utm_source=cliff&utm_medium=referral)
 
@@ -31,7 +31,7 @@ Built for the CoinGecko API × Superteam hackathon.
 
 ![Token page for sherk: 208 of the deployer's 211 launches are dead or rugged](docs/screenshots/token.jpg)
 
-**Smart Money Board.** What wallets with a proven record bought and sold in the last 24 hours.
+**Smart Money Board.** What wallets with a proven record traded in the last 24 hours. Open a token to see each wallet once, with its totals and its record.
 
 ![Smart Money Board](docs/screenshots/smart-money.jpg)
 
@@ -175,7 +175,7 @@ There are 41 tests in `apps/api/test`. They cover launch detection, outcome and 
 
 ## Demo
 
-- [Video](docs/demo/cliff-demo.mp4) (2 min 19 s) and its [subtitles](docs/demo/cliff-demo.srt). Everything in it was recorded from the running app on live data.
+- [Video](docs/demo/cliff-demo.mp4) (2 min 23 s) and its [subtitles](docs/demo/cliff-demo.srt). Everything in it was recorded from the running app on live data.
 - [Script and shot list](docs/DEMO.md), to record it again or present it live.
 
 ## Attribution

@@ -1,5 +1,5 @@
 import { and, desc, eq, gt, gte, inArray, sql } from 'drizzle-orm';
-import { THRESHOLDS, toNum, type SmartBuy, type SmartFlowResponse, type SmartFlowRow, type SmartTrade } from '@cliff/core';
+import { THRESHOLDS, toNum, type SmartBuy, type SmartFlowResponse, type SmartFlowRow, type SmartFlowWallet, type SmartTrade } from '@cliff/core';
 import { db, schema } from '../db';
 import * as cg from '../providers/coingecko';
 import { configured } from '../env';
@@ -43,6 +43,33 @@ export function smartTradesFrom(p: WatchedPool, trades: cg.TradeCg[], smart: Set
 }
 
 /** Pure: per-token aggregation of smart-money trades, most smart buyers first. */
+function byWallet(ts: SmartTrade[]): SmartFlowWallet[] {
+  const m = new Map<string, SmartFlowWallet>();
+  for (const t of ts) {
+    const w = m.get(t.wallet) ?? { wallet: t.wallet, buys: 0, sells: 0, buyUsd: 0, sellUsd: 0, lastAt: 0, lastSignature: t.signature, realizedPnlUsd: null, winRate: null, tokensTraded: null };
+    if (t.kind === 'buy') (w.buys++, (w.buyUsd += t.volumeUsd ?? 0));
+    else (w.sells++, (w.sellUsd += t.volumeUsd ?? 0));
+    if (t.timestamp >= w.lastAt) (w.lastAt = t.timestamp), (w.lastSignature = t.signature);
+    m.set(t.wallet, w);
+  }
+  return [...m.values()].sort((a, b) => b.lastAt - a.lastAt);
+}
+
+/** Adds each wallet's overall record, so a row can say why the wallet counts as smart money. */
+async function withRecords(rows: SmartFlowRow[]): Promise<SmartFlowRow[]> {
+  const addrs = [...new Set(rows.flatMap((r) => r.wallets.map((w) => w.wallet)))];
+  if (!addrs.length) return rows;
+  const perf = new Map<string, { realizedPnlUsd: number | null; winRate: number | null; tokensTraded: number | null }>();
+  for (let i = 0; i < addrs.length; i += 500) {
+    const got = await db
+      .select({ a: schema.walletPerformance.address, p: schema.walletPerformance.realizedPnlUsd, w: schema.walletPerformance.winRate, n: schema.walletPerformance.tokensTraded })
+      .from(schema.walletPerformance)
+      .where(inArray(schema.walletPerformance.address, addrs.slice(i, i + 500)));
+    for (const g of got) perf.set(g.a, { realizedPnlUsd: g.p, winRate: g.w, tokensTraded: g.n });
+  }
+  return rows.map((r) => ({ ...r, wallets: r.wallets.map((w) => ({ ...w, ...(perf.get(w.wallet) ?? {}) })) }));
+}
+
 export function aggregateFlow(trades: SmartTrade[]): SmartFlowRow[] {
   const by = new Map<string, SmartTrade[]>();
   for (const t of trades) by.set(t.mint, [...(by.get(t.mint) ?? []), t]);
@@ -63,6 +90,7 @@ export function aggregateFlow(trades: SmartTrade[]): SmartFlowRow[] {
       firstAt: Math.min(...ts.map((t) => t.timestamp)),
       lastAt: Math.max(...ts.map((t) => t.timestamp)),
       trades: [...ts].sort((a, b) => b.timestamp - a.timestamp).slice(0, 12),
+      wallets: byWallet(ts),
     });
   }
   return rows.sort((a, b) => b.buyers - a.buyers || b.netUsd - a.netUsd);
@@ -183,7 +211,7 @@ async function tradesSince(sinceS: number, mint?: string): Promise<SmartTrade[]>
 }
 
 export async function smartFlow(hours: number = F.windowHours): Promise<SmartFlowResponse> {
-  const rows = aggregateFlow(await tradesSince(Math.floor(Date.now() / 1000) - hours * 3600));
+  const rows = await withRecords(aggregateFlow(await tradesSince(Math.floor(Date.now() / 1000) - hours * 3600)));
   const notes = [...lastNotes];
   if (!lastPollAt) notes.push('The first poll has not run yet; it starts shortly after the server starts.');
   return { windowHours: hours, rows, smartWallets: (await smartWallets()).size, poolsWatched, lastPollAt: Math.max(lastPollAt ?? 0, lastHotAt ?? 0) || null, notes, asOf: Date.now() };
