@@ -123,3 +123,9 @@ Snapshot as of 2026-12-11. Legend:
 | Structured logging (provider, endpoint, latency, cache) | ✅ | |
 | Optional Jupiter swap handoff | ❌ | Optional in the spec |
 | Git history | ✅ | |
+
+## Planned after submission
+| Item | Status | Notes |
+| --- | --- | --- |
+| Wallet watchlist with in-app alerts | ❌ | "Watch" a wallet, saved in the browser; a pop-up while Cliff is open when it buys or sells, and when several smart wallets start buying the same token. No login needed |
+| Accounts and alerts when the app is closed | ❌ | Sign-in, watchlists that follow the user across devices, and email or push alerts. Builds on the watchlist |
